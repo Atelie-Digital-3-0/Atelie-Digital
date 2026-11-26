@@ -2,20 +2,45 @@ package br.com.ateliedigital.orders.entities;
 
 import br.com.ateliedigital.orders.enums.PaymentStatus;
 import java.time.Instant;
+import java.util.UUID;
+import jakarta.persistence.*;
 
+@Entity
+@Table(name = "payments", schema = "orders")
 public class Payment {
-    private final Checkout checkout;
-    private final int attemptNumber;
-    private final long amount;
-    private final long expectedFee;
-    private final Instant createdAt;
+    @Id @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "checkout_id", nullable = false, updatable = false)
+    private Checkout checkout;
+    @Column(nullable = false, updatable = false)
+    private int attemptNumber;
+    @Column(nullable = false, updatable = false)
+    private UUID correlationId = UUID.randomUUID();
+    private long amount;
+    private long expectedFee;
+    private Instant createdAt;
+    private Instant updatedAt;
+    @Enumerated(EnumType.STRING) @Column(length = 32, nullable = false)
     private PaymentStatus status = PaymentStatus.CREATING;
+    @Column(length = 200)
     private String providerExternalId;
     private Instant expiresAt;
-    private String brCode;
+    @Column(columnDefinition = "text") private String brCode;
+    @Column(columnDefinition = "text") private String brCodeBase64;
+    @Column(length = 64) private String providerStatus;
+    @Column(length = 100) private String lastErrorCode;
     private Instant nextReconcileAt;
     private Instant paidAt;
     private Long actualFee;
+    @Version private long version;
+
+    protected Payment() {}
+    public UUID id() { return id; }
+    public UUID correlationId() { return correlationId; }
+    public Checkout checkout() { return checkout; }
+    public String providerExternalId() { return providerExternalId; }
+    public Instant expiresAt() { return expiresAt; }
 
     public Payment(Checkout checkout, int attempt, long amount, long expectedFee, Instant now) {
         if (checkout == null || attempt < 1 || amount <= 0 || amount != checkout.totalAmount()
@@ -25,6 +50,7 @@ public class Payment {
         this.amount = amount;
         this.expectedFee = expectedFee;
         this.createdAt = now;
+        this.updatedAt = now;
     }
     public PaymentStatus status() { return status; }
     public boolean feeDivergence() { return actualFee != null && actualFee > expectedFee; }
@@ -57,6 +83,7 @@ public class Payment {
         }
         if (actualFee != null && actualFee != fee) throw new IllegalStateException("Conflicting financial evidence");
         if (paidAt == null) paidAt = at;
+        updatedAt = at.isAfter(updatedAt) ? at : updatedAt;
         actualFee = fee;
         status = PaymentStatus.PAID;
         nextReconcileAt = null;
