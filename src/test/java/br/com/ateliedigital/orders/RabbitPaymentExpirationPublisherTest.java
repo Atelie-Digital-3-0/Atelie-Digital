@@ -19,7 +19,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class RabbitPaymentExpirationPublisherTest {
     @Test void persistentMessageExpiresIntoDurableProcessingQueue() throws Exception {
         try (var rabbit = new GenericContainer<>(DockerImageName.parse("rabbitmq:3.13-alpine"))
-                .withExposedPorts(5672)) {
+                .withExposedPorts(5672)
+                .waitingFor(org.testcontainers.containers.wait.strategy.Wait.forLogMessage(".*Server startup complete.*\\n", 1))) {
             rabbit.start();
             var connection = new CachingConnectionFactory(rabbit.getHost(), rabbit.getMappedPort(5672));
             try {

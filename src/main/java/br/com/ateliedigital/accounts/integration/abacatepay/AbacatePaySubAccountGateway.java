@@ -45,6 +45,36 @@ public class AbacatePaySubAccountGateway implements SubAccountGateway {
         return account;
     }
 
+    @Override public java.util.Optional<SubAccount> findByExternalId(String externalId) {
+        if (externalId == null || externalId.isBlank()) throw new IllegalArgumentException("External ID required");
+        String cursor = null;
+        SubAccount match = null;
+        for (int page = 0; page < 20; page++) {
+            final String after = cursor;
+            var response = client.get().uri(builder -> {
+                builder.path("/sub-accounts/list").queryParam("externalId", externalId);
+                if (after != null) builder.queryParam("after", after);
+                return builder.build();
+            }).retrieve().body(Map.class);
+            if (response == null || !Boolean.TRUE.equals(response.get("success")) || response.get("error") != null
+                    || !(response.get("data") instanceof java.util.List<?> data)
+                    || !(response.get("pagination") instanceof Map<?, ?> pagination))
+                throw new IllegalStateException("Invalid subaccount list response");
+            for (var item : data) {
+                if (!(item instanceof Map<?, ?> row)) throw new IllegalStateException("Invalid subaccount list item");
+                var account = decode(Map.of("success", true, "data", row));
+                if (!externalId.equals(account.externalId())) throw new IllegalStateException("Subaccount correlation mismatch");
+                if (match != null) throw new IllegalStateException("Ambiguous subaccount correlation");
+                match = account;
+            }
+            if (Boolean.FALSE.equals(pagination.get("hasMore"))) return java.util.Optional.ofNullable(match);
+            if (!Boolean.TRUE.equals(pagination.get("hasMore")) || !(pagination.get("next") instanceof String next)
+                    || next.isBlank() || next.equals(cursor)) throw new IllegalStateException("Invalid subaccount pagination");
+            cursor = next;
+        }
+        throw new IllegalStateException("Subaccount lookup exceeded page limit");
+    }
+
     private SubAccount decode(Map<?, ?> response) {
         if (response == null || !Boolean.TRUE.equals(response.get("success"))
                 || response.get("error") != null || !(response.get("data") instanceof Map<?, ?> data)

@@ -30,6 +30,8 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - Consumidor RabbitMQ usa ack manual após conciliação bem-sucedida ou republicação confirmada. Entrega prematura é adiada até o prazo original; PENDING tem retries controlados de 30s, 2min e 5min; tentativas esgotadas e mensagens inválidas vão para DLQ sem requeue infinito. Conciliação e locks no banco tornam entregas duplicadas idempotentes.
 - Quartz executa a cada 60 segundos uma varredura limitada de pagamentos vencidos ou de criação incerta e recupera webhooks pendentes. O estado remoto é consultado fora da transação; a liquidação bloqueia Checkout no PostgreSQL. Isso recupera pagamentos cujo evento de expiração não foi publicado, sem agendar a mesma expiração no Quartz.
 - `SubAccountService` verifica a titularidade da Store pelo contrato `StoreOwnership`, usa nome/CPF da Account autenticada, grava REQUESTED antes do HTTP, vincula a resposta validada e não repete criação em replays ou resultado incerto. POST/GET autenticados em `/api/accounts/stores/{storeId}/subaccount`; beans habilitados apenas por `atelie.accounts.subaccounts.enabled=true` e credenciais próprias. Um resultado remoto incerto fica UNKNOWN para análise; ainda falta reconciliação com listagem por `externalId`.
+- Saques de subconta: contrato oficial `POST /v2/sub-accounts/withdraw`, mínimo 100 centavos, destino fixo no CPF/CNPJ da subconta, `platformFee` descontada do valor e `externalId` idempotente para mesmo valor. Gateway HTTP valida ID, correlação, ambiente, valor e tarifa. Migration V13 e entidade Withdrawal persistem valor bruto, tarifa, líquido e estados. Serviço autentica proprietário, confere documento e saldo remoto, reserva solicitações pendentes sob lock de subconta e emite POST após commit. Replay local e timeout não geram novo saque. POST/GET autenticados em `/api/accounts/stores/{storeId}/withdrawals`. A listagem de saques da conta central exclui saques de subcontas; UNKNOWN continua reservado para revisão, sem repetição automática.
+- Reconciliação de subcontas UNKNOWN usa `GET /v2/sub-accounts/list?externalId=...`, paginação e validação de correlação, CPF, ambiente e ID remoto antes de ativar sob lock. Job Quartz separado no módulo accounts executa varredura limitada a cada 60 segundos.
 
 ## Em andamento
 
@@ -37,7 +39,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 
 ## Pendente
 
-- Reconciliação de provisionamento incerto de subcontas e saques no módulo accounts.
+- Reconciliação automática de saques incertos ainda depende de mecanismo de consulta de saques de subcontas; os endpoints de saques da conta central documentadamente os excluem. Webhooks `transfer.completed`/`transfer.failed` são mecanismo documentado, mas ingestão autenticada ainda falta.
 - Integração definitiva com products e reserva transacional persistente, sob responsabilidade do módulo products.
 - Contratação de etiquetas e rastreamento no Melhor Envio.
 - Fluxo HTTP integrado com provedores simulados, teste de ack/nack no RabbitMQ real e segurança das rotas adicionais.
@@ -53,9 +55,12 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - A integração de criação PIX já usa o contrato v2 documentado. Cancelamento, busca por correlação, habilitação de split e tarifas contratuais ainda exigem validação antes das operações correspondentes.
 - A API de subcontas AbacatePay é idempotente por CPF/CNPJ, mas uma subconta existente pode retornar outro `externalId`; o adapter rejeita esse conflito para evitar vincular a subconta a outra Store. A habilitação comercial da conta ainda precisa ser verificada.
 - Nenhum arquivo do módulo Outbox foi alterado.
+- Fontes oficiais verificadas nesta retomada: https://docs.abacatepay.com/pages/sub-accounts/withdraw , https://docs.abacatepay.com/pages/sub-accounts/list , https://docs.abacatepay.com/pages/dinheiro/subcontas-e-split . Saques de subcontas só existem em produção; a suíte usa HTTP simulado, sem operação financeira real.
 - Arquivos staged e unstaged anteriores à retomada foram identificados. Esqueletos de serviços, controllers e repositórios continuam como trabalho preexistente em aberto.
 
 ## Testes e TDD
+
+- Retomada de 27/11: RED de `WithdrawalContractTest`, `WithdrawalTest`, `SubAccountLookupTest` e `SubAccountReconciliationTest` por contratos/classes ausentes; GREEN após implementação. `WithdrawalServiceTest` cobre replay, timeout e reserva local. `WithdrawalJpaTest` passou com PostgreSQL real e V13. Suíte completa com `-Dspring.profiles.active=test`: 359 testes, zero falhas e zero erros. A primeira execução encontrou conexão RabbitMQ antes do startup completo; o teste passou após aguardar o log do broker. Execução sem perfil falha na configuração preexistente que habilita Orders sem `StockReservations` de produção.
 
 - Baseline: `./mvnw test -q` passou com o estado inicial, incluindo a migration V8 e `OrderGraphJpaTest`.
 - RED: `./mvnw test -q -Dtest=OrderLifecycleTest` falhou em 2 testes pela ausência das transições de Order.

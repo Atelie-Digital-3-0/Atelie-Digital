@@ -2,8 +2,11 @@ package br.com.ateliedigital.accounts.service;
 
 import br.com.ateliedigital.accounts.integration.abacatepay.AbacatePaySubAccountGateway;
 import br.com.ateliedigital.accounts.integration.abacatepay.SubAccountGateway;
+import br.com.ateliedigital.accounts.integration.abacatepay.AbacatePayWithdrawalGateway;
+import br.com.ateliedigital.accounts.integration.abacatepay.WithdrawalGateway;
 import br.com.ateliedigital.accounts.repository.AccountRepository;
 import br.com.ateliedigital.accounts.repository.SubAccountRepository;
+import br.com.ateliedigital.accounts.repository.WithdrawalRepository;
 import br.com.ateliedigital.store.service.StoreOwnership;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -13,6 +16,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClient;
 import java.time.Clock;
+import org.quartz.*;
 
 @Configuration
 @ConditionalOnProperty(prefix = "atelie.accounts.subaccounts", name = "enabled", havingValue = "true")
@@ -29,5 +33,37 @@ public class SubAccountConfiguration {
                                               PlatformTransactionManager manager) {
         return new SubAccountServiceImpl(ownership, owners, accounts, gateway,
                 new TransactionTemplate(manager), Clock.systemUTC());
+    }
+    @Bean WithdrawalGateway withdrawalGateway(@Value("${atelie.accounts.abacatepay.base-url}") String baseUrl,
+                                              @Value("${atelie.accounts.abacatepay.token}") String token,
+                                              @Value("${atelie.accounts.abacatepay.development:false}") boolean development) {
+        if (baseUrl.isBlank() || token.isBlank()) throw new IllegalStateException("AbacatePay withdrawal credentials required");
+        return new AbacatePayWithdrawalGateway(RestClient.builder().baseUrl(baseUrl)
+                .defaultHeader("Authorization", "Bearer " + token).build(), development);
+    }
+    @Bean WithdrawalService withdrawalService(StoreOwnership ownership, AccountRepository owners,
+                                              SubAccountRepository accounts, WithdrawalRepository withdrawals,
+                                              SubAccountGateway subAccountGateway, WithdrawalGateway withdrawalGateway,
+                                              PlatformTransactionManager manager) {
+        return new WithdrawalServiceImpl(ownership, owners, accounts, withdrawals, subAccountGateway,
+                withdrawalGateway, new TransactionTemplate(manager), Clock.systemUTC());
+    }
+    @Bean SubAccountReconciliationService subAccountReconciliationService(StoreOwnership ownership,
+            AccountRepository owners, SubAccountRepository accounts, SubAccountGateway gateway,
+            PlatformTransactionManager manager) {
+        return new SubAccountReconciliationServiceImpl(ownership, owners, accounts, gateway,
+                new TransactionTemplate(manager));
+    }
+    @Bean JobDetail subAccountReconciliationJobDetail(SubAccountReconciliationService reconciliation) {
+        var detail = JobBuilder.newJob(SubAccountReconciliationJob.class)
+                .withIdentity("accounts-subaccount-reconciliation").storeDurably().build();
+        detail.getJobDataMap().put("reconciliation", reconciliation);
+        return detail;
+    }
+    @Bean Trigger subAccountReconciliationTrigger(JobDetail subAccountReconciliationJobDetail) {
+        return TriggerBuilder.newTrigger().forJob(subAccountReconciliationJobDetail)
+                .withIdentity("accounts-subaccount-reconciliation-trigger")
+                .withSchedule(SimpleScheduleBuilder.simpleSchedule().withIntervalInSeconds(60).repeatForever())
+                .build();
     }
 }

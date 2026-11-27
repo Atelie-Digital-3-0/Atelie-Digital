@@ -17,4 +17,9 @@ public class StoreOwnershipImpl implements StoreOwnership {
             throw new AccessDeniedException("You do not own this store");
         }
     }
+    @Override public UUID ownerId(UUID storeId) {
+        var store = stores.findByIdAndDeletedAtIsNull(storeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Store not found"));
+        return UUID.fromString(store.getArtisanId());
+    }
 }
