@@ -51,9 +51,10 @@ public class SubAccountConfiguration {
     }
     @Bean SubAccountReconciliationService subAccountReconciliationService(StoreOwnership ownership,
             AccountRepository owners, SubAccountRepository accounts, SubAccountGateway gateway,
-            PlatformTransactionManager manager) {
+            PlatformTransactionManager manager,
+            @Value("${atelie.accounts.abacatepay.development:false}") boolean development) {
         return new SubAccountReconciliationServiceImpl(ownership, owners, accounts, gateway,
-                new TransactionTemplate(manager));
+                new TransactionTemplate(manager), development);
     }
     @Bean JobDetail subAccountReconciliationJobDetail(SubAccountReconciliationService reconciliation) {
         var detail = JobBuilder.newJob(SubAccountReconciliationJob.class)

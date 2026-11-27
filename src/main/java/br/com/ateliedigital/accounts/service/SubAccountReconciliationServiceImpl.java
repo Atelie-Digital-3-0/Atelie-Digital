@@ -14,14 +14,16 @@ public class SubAccountReconciliationServiceImpl implements SubAccountReconcilia
     private final SubAccountRepository accounts;
     private final SubAccountGateway gateway;
     private final TransactionTemplate transactions;
+    private final boolean development;
     public SubAccountReconciliationServiceImpl(StoreOwnership ownership, AccountRepository owners,
                                                SubAccountRepository accounts, SubAccountGateway gateway,
-                                               TransactionTemplate transactions) {
+                                               TransactionTemplate transactions, boolean development) {
         this.ownership = ownership;
         this.owners = owners;
         this.accounts = accounts;
         this.gateway = gateway;
         this.transactions = transactions;
+        this.development = development;
     }
     @Override public int reconcile(int limit) {
         if (limit < 1 || limit > 50) throw new IllegalArgumentException("Invalid reconciliation batch size");
@@ -31,7 +33,7 @@ public class SubAccountReconciliationServiceImpl implements SubAccountReconcilia
                 var ownerId = ownership.ownerId(local.storeId());
                 var owner = owners.findByKeycloakId(ownerId).orElseThrow();
                 var remote = gateway.findByExternalId(local.storeId().toString()).orElse(null);
-                if (remote == null || owner.getCpf() == null
+                if (remote == null || remote.development() != development || owner.getCpf() == null
                         || !owner.getCpf().equals(remote.taxId().replaceAll("\\D", ""))
                         || !local.storeId().toString().equals(remote.externalId())) continue;
                 transactions.executeWithoutResult(tx -> {

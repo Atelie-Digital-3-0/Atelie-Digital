@@ -34,6 +34,10 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - Reconciliação de subcontas UNKNOWN usa `GET /v2/sub-accounts/list?externalId=...`, paginação e validação de correlação, CPF, ambiente e ID remoto antes de ativar sob lock. Job Quartz separado no módulo accounts executa varredura limitada a cada 60 segundos.
 - Leitura de pedidos em `GET /api/orders` e `GET /api/orders/{id}` usa consultas filtradas no banco pelo cliente autenticado ou pela Store do vendedor; DTO omite comissão, dados de outras lojas e dados pessoais. Página limitada a 100 registros. `OrderReadServiceTest` teve RED por serviço ausente e GREEN após implementação; `OrderGraphJpaTest` validou filtros em PostgreSQL real.
 - Saques de subcontas agora recebem `transfer.completed` e `transfer.failed` no endpoint `/api/accounts/webhooks/abacatepay/withdrawals`, com secret e HMAC sobre bytes brutos, deduplicação por ID, ambiente, método PIX, valor e correlação. V14 guarda evidência financeira mínima, e um job Quartz recupera eventos ainda não processados. O `externalId` remoto é derivado por SHA-256 de Store e Idempotency-Key; a mesma chave pode ser usada em lojas distintas sem colisão. Histórico de saques é paginado. RED/GREEN de `WithdrawalWebhookTest`; `WithdrawalEventJpaTest` e `WithdrawalEndpointSecurityTest` passaram. Suíte completa com perfil `test`: 366 testes, zero falhas e erros.
+- Consulta de Shipment em `GET /api/orders/{id}/shipment` exige visibilidade do pedido antes de ler o frete e retorna somente estado e valores. RED/GREEN de `ShipmentViewServiceTest`, mais regressão JPA. Contratação, impressão e rastreio continuam pendentes. `docs/orders-implementation-review.md` registra operação local, requisitos de produção, bloqueios logísticos e auditoria individual A01–A23.
+- O serviço de saques passou a respeitar localmente o intervalo de 30 segundos por subconta documentado pelo provedor; RED/GREEN de `WithdrawalServiceTest`. A suíte completa após esse ajuste passou com 368 testes, zero falhas e erros. `WithdrawalConcurrencyJpaTest` confirmou no PostgreSQL real que duas solicitações concorrentes para a mesma subconta resultam em um único POST financeiro.
+- A reconciliação de subcontas UNKNOWN agora confere explicitamente o ambiente retornado pelo gateway antes de vincular a Store. `SubAccountReconciliationTest` teve RED de compilação pela nova exigência de ambiente e GREEN após injetar a configuração; o adapter HTTP também rejeita respostas de ambiente divergente.
+- Suíte completa após a proteção de ambiente e o teste de concorrência: `./mvnw test -q -Dspring.profiles.active=test`, 370 testes, zero falhas, zero erros e zero ignorados.
 
 ## Em andamento
 
@@ -44,6 +48,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - UNKNOWN sem webhook permanece reservado para análise operacional. Os endpoints de consulta de saques da conta central documentadamente excluem subcontas; nenhuma repetição automática do POST foi adicionada.
 - Integração definitiva com products e reserva transacional persistente, sob responsabilidade do módulo products.
 - Contratação de etiquetas e rastreamento no Melhor Envio.
+- O carrinho do Melhor Envio exige documentos/contatos, dados fiscais e volumes que os snapshots atuais não preservam integralmente; a compra não foi exposta para evitar request incompleto ou duplicidade financeira. A especificação de múltiplos volumes e a política de divergência estão registradas em `docs/orders-implementation-review.md`.
 - Fluxo HTTP integrado com provedores simulados, teste de ack/nack no RabbitMQ real e segurança das rotas adicionais.
 - Documentação operacional e verificação final dos critérios A01–A23.
 

@@ -63,6 +63,9 @@ public class WithdrawalServiceImpl implements WithdrawalService {
             if (duplicate != null) return new Draft(duplicate, false);
             if (locked.status() != SubAccount.Status.ACTIVE || !locked.id().equals(account.id()))
                 throw new RuleConflit("Subaccount changed");
+            var mostRecent = withdrawals.findTopBySubAccountIdOrderByCreatedAtDesc(locked.id());
+            if (mostRecent.isPresent() && clock.instant().isBefore(mostRecent.get().createdAt().plusSeconds(30)))
+                throw new RuleConflit("Wait 30 seconds between subaccount withdrawals");
             long reserved = withdrawals.reservedAmount(locked.id());
             if (amount > remote.availableBalance() || reserved > remote.availableBalance() - amount)
                 throw new RuleConflit("Insufficient available balance");

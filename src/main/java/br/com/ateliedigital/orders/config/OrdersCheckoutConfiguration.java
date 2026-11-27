@@ -13,6 +13,7 @@ import br.com.ateliedigital.orders.repositories.PaymentRepository;
 import br.com.ateliedigital.orders.repositories.ShippingQuoteRepository;
 import br.com.ateliedigital.orders.repositories.WebhookEventRepository;
 import br.com.ateliedigital.orders.repositories.OrderRepository;
+import br.com.ateliedigital.orders.repositories.ShipmentRepository;
 import br.com.ateliedigital.store.service.StoreOwnership;
 import br.com.ateliedigital.orders.services.*;
 import br.com.ateliedigital.store.service.StoreShippingOrigins;
@@ -32,6 +33,9 @@ import java.time.Clock;
 public class OrdersCheckoutConfiguration {
     @Bean OrderReadService orderReadService(OrderRepository orders, StoreOwnership ownership) {
         return new OrderReadServiceImpl(orders, ownership);
+    }
+    @Bean ShipmentViewService shipmentViewService(OrderReadService orders, ShipmentRepository shipments) {
+        return new ShipmentViewServiceImpl(orders, shipments);
     }
     @Bean
     PaymentGateway ordersPaymentGateway(@Value("${atelie.orders.abacatepay.base-url}") String baseUrl,

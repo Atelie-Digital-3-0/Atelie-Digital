@@ -8,6 +8,7 @@ import java.util.UUID;
 
 public interface WithdrawalRepository extends JpaRepository<Withdrawal, UUID> {
     Optional<Withdrawal> findByExternalId(String externalId);
+    Optional<Withdrawal> findTopBySubAccountIdOrderByCreatedAtDesc(UUID subAccountId);
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @org.springframework.data.jpa.repository.Query("select w from Withdrawal w where w.externalId = :externalId")
     Optional<Withdrawal> lockByExternalId(String externalId);

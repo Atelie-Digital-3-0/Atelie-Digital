@@ -17,6 +17,9 @@ public class Shipment {
     private Long actualAmount;
     protected Shipment() {}
     public ShipmentStatus status() { return status; }
+    public UUID id() { return id; }
+    public long quotedAmount() { return quotedAmount; }
+    public Long actualAmount() { return actualAmount; }
     public void requestLabel() { transition(ShipmentStatus.PENDING, ShipmentStatus.LABEL_REQUESTED); }
     public void markLabelPurchased() { transition(ShipmentStatus.LABEL_REQUESTED, ShipmentStatus.LABEL_PURCHASED); }
     public void markLabelGenerated() { transition(ShipmentStatus.LABEL_PURCHASED, ShipmentStatus.LABEL_GENERATED); }

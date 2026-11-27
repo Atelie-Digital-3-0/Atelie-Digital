@@ -7,4 +7,5 @@ import java.util.UUID;
 
 public interface ShipmentRepository extends JpaRepository<Shipment, UUID> {
     List<Shipment> findByOrderCheckoutId(UUID checkoutId);
+    java.util.Optional<Shipment> findByOrderId(UUID orderId);
 }

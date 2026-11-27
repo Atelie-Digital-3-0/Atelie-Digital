@@ -2,6 +2,7 @@ package br.com.ateliedigital.orders.controllers;
 
 import br.com.ateliedigital.accounts.service.AccountService;
 import br.com.ateliedigital.orders.services.OrderReadService;
+import br.com.ateliedigital.orders.services.ShipmentViewService;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.domain.Page;
@@ -19,8 +20,9 @@ import java.util.UUID;
 public class OrderReadController {
     private final AccountService accounts;
     private final OrderReadService orders;
-    public OrderReadController(AccountService accounts, OrderReadService orders) {
-        this.accounts = accounts; this.orders = orders;
+    private final ShipmentViewService shipments;
+    public OrderReadController(AccountService accounts, OrderReadService orders, ShipmentViewService shipments) {
+        this.accounts = accounts; this.orders = orders; this.shipments = shipments;
     }
     @GetMapping
     @Operation(summary = "Listar pedidos visíveis ao cliente ou vendedor autenticado")
@@ -34,6 +36,12 @@ public class OrderReadController {
     public OrderReadService.View get(JwtAuthenticationToken authentication, @PathVariable UUID id) {
         if (artisan(authentication)) return orders.sellerOrder(AccountService.keycloakId(authentication), id);
         return orders.customerOrder(accounts.getCurrent(authentication).getId(), id);
+    }
+    @GetMapping("/{id}/shipment")
+    @Operation(summary = "Consultar estado do frete do pedido autorizado")
+    public ShipmentViewService.View shipment(JwtAuthenticationToken authentication, @PathVariable UUID id) {
+        if (artisan(authentication)) return shipments.forSeller(AccountService.keycloakId(authentication), id);
+        return shipments.forCustomer(accounts.getCurrent(authentication).getId(), id);
     }
     private static boolean artisan(JwtAuthenticationToken authentication) {
         return authentication.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ARTISAN"));
