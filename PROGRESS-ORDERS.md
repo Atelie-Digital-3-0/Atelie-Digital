@@ -49,7 +49,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - GREEN dos repositórios: o mesmo comando passou com as consultas Spring Data reais.
 - RED do catálogo: `./mvnw test -q -Dtest=CheckoutCatalogServiceTest` falhou em 3 cenários pela ausência da resolução.
 - GREEN do catálogo: o mesmo comando passou com a resolução implementada.
-- Suíte completa após o serviço de catálogo: `./mvnw test -q` passou (exit 0).
+- Suíte completa após o serviço de catálogo: `./mvnw test -q` passou (exit 0), com 308 testes, zero falhas e zero erros em 34 arquivos de relatório.
 - Um teste adicional de proteção para resposta PIX tardia após falha definitiva já passava com a implementação existente. Foi mantido como regressão, sem alegar RED.
 
 ## Commits desta retomada
@@ -58,6 +58,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - `dac960f` `feat(orders): enforce shipment lifecycle transitions`.
 - `c3ed694` `feat(orders): define products integration contracts and development adapter`.
 - `66d55bf` `feat(orders): query order graph through Spring Data repositories`.
+- `12af199` `feat(orders): resolve checkout items from product catalog`.
 
 ## Próximo incremento
 
