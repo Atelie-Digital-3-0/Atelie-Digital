@@ -11,6 +11,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - Contratos `ProductCatalog` e `StockReservations` e adapter `InMemoryProductsAdapter` exclusivo dos perfis `dev` e `test`.
 - Repositórios Spring Data de Order, Payment e Shipment com consultas por checkout validadas em PostgreSQL.
 - `CheckoutCatalogService` agrupa produtos por loja, consulta preço e disponibilidade atuais e rejeita SKU inválido, produto inativo e dados logísticos inconsistentes.
+- `ShippingGateway` e `MelhorEnvioShippingGateway` cotam produtos por origem/destino, convertem unidades e usam `custom_price`, com snapshot do retorno da transportadora.
 
 ## Em andamento
 
@@ -21,6 +22,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - Subcontas e saques no módulo accounts.
 - Módulo products e reserva transacional de estoque.
 - Cotação, contratação de etiquetas e rastreamento no Melhor Envio.
+- Persistência e validação das opções de cotação, contratação de etiquetas e rastreamento no Melhor Envio.
 - Checkout multi-loja completo, autorização REST e idempotência concorrente.
 - Webhooks, RabbitMQ para expiração, Quartz para reconciliação e testes de recuperação.
 - Documentação operacional e verificação final dos critérios A01–A23.
@@ -31,6 +33,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - O módulo products ainda não existe no repositório. O trabalho de orders prossegue em incrementos independentes.
 - O adapter em memória usa três produtos determinísticos de duas lojas, inclusive SKU e produto inativo. A concorrência é protegida por sincronização local. Ele não substitui a reserva transacional em PostgreSQL. Contratos para a implementação definitiva estão em `docs/orders-products-integration.md`.
 - A documentação oficial do Melhor Envio exige cotação por origem/destino e produtos ou volumes. O carrinho usa a cotação anterior e pode exigir uma etiqueta por volume em algumas transportadoras.
+- A cotação HTTP usa `POST /api/v2/me/shipment/calculate`, converte milímetros/gramas/centavos em centímetros/quilogramas/reais e usa `custom_price`. A autenticação e o User-Agent são configurados no `RestClient` injetado.
 - A integração de criação PIX já usa o contrato v2 documentado. Cancelamento, busca por correlação, habilitação de split e tarifas contratuais ainda exigem validação antes das operações correspondentes.
 - Nenhum arquivo do módulo Outbox foi alterado.
 - Arquivos staged e unstaged anteriores à retomada foram identificados. Esqueletos de serviços, controllers e repositórios continuam como trabalho preexistente em aberto.
@@ -50,6 +53,8 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - RED do catálogo: `./mvnw test -q -Dtest=CheckoutCatalogServiceTest` falhou em 3 cenários pela ausência da resolução.
 - GREEN do catálogo: o mesmo comando passou com a resolução implementada.
 - Suíte completa após o serviço de catálogo: `./mvnw test -q` passou (exit 0), com 308 testes, zero falhas e zero erros em 34 arquivos de relatório.
+- RED do frete: `./mvnw test -q -Dtest=MelhorEnvioShippingGatewayTest` falhou em dois cenários pela ausência da cotação.
+- GREEN do frete: o mesmo comando passou com o adapter HTTP implementado.
 - Um teste adicional de proteção para resposta PIX tardia após falha definitiva já passava com a implementação existente. Foi mantido como regressão, sem alegar RED.
 
 ## Commits desta retomada
@@ -62,4 +67,4 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 
 ## Próximo incremento
 
-- Implementar cotação por loja e contrato de subcontas para que a resolução do catálogo possa alimentar o checkout completo.
+- Configurar o gateway de frete e persistir referências de cotação verificáveis. Implementar o contrato de subcontas antes do checkout completo.
