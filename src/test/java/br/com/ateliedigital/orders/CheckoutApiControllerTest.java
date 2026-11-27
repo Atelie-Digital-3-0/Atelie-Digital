@@ -1,0 +1,47 @@
+package br.com.ateliedigital.orders;
+
+import br.com.ateliedigital.accounts.model.Account;
+import br.com.ateliedigital.accounts.service.AccountService;
+import br.com.ateliedigital.orders.controllers.CheckoutApiController;
+import br.com.ateliedigital.orders.dtos.CheckoutRequest;
+import br.com.ateliedigital.orders.enums.PaymentStatus;
+import br.com.ateliedigital.orders.services.CheckoutOperations;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import java.util.List;
+import java.util.UUID;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class CheckoutApiControllerTest {
+    @Test void usesAuthenticatedAccountAndReturnsCreatedOrAccepted() {
+        var accounts = mock(AccountService.class);
+        var checkouts = mock(CheckoutOperations.class);
+        var account = mock(Account.class);
+        var auth = new JwtAuthenticationToken(Jwt.withTokenValue("test").header("alg", "none")
+                .subject(UUID.randomUUID().toString()).build());
+        var customer = UUID.randomUUID();
+        when(account.getId()).thenReturn(customer);
+        when(accounts.getCurrent(auth)).thenReturn(account);
+        var request = new CheckoutRequest(UUID.randomUUID(), List.of(), List.of());
+        var created = new CheckoutOperations.CheckoutView(UUID.randomUUID(), UUID.randomUUID(),
+                PaymentStatus.PENDING, "PIX", true);
+        when(checkouts.create(customer, "key", request)).thenReturn(created);
+        var controller = new CheckoutApiController(accounts, checkouts);
+        var result = controller.create(auth, "key", request);
+        assertEquals(201, result.getStatusCode().value());
+        assertEquals(created, result.getBody());
+        verify(checkouts).create(customer, "key", request);
+        var uncertain = new CheckoutOperations.CheckoutView(created.checkoutId(), created.paymentId(),
+                PaymentStatus.CREATION_UNKNOWN, null, true);
+        when(checkouts.create(customer, "uncertain", request)).thenReturn(uncertain);
+        assertEquals(202, controller.create(auth, "uncertain", request).getStatusCode().value());
+        var replay = new CheckoutOperations.CheckoutView(created.checkoutId(), created.paymentId(),
+                PaymentStatus.PENDING, "PIX", false);
+        when(checkouts.create(customer, "replay", request)).thenReturn(replay);
+        assertEquals(200, controller.create(auth, "replay", request).getStatusCode().value());
+        when(checkouts.get(customer, created.checkoutId())).thenReturn(replay);
+        assertEquals(replay, controller.get(auth, created.checkoutId()));
+    }
+}

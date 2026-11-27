@@ -19,6 +19,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - `StorePaymentAccounts` expõe somente o ID remoto de subcontas ACTIVE e impede split para lojas sem subconta válida.
 - T1 do checkout persiste Checkout, Payment CREATING, uma Order e Shipment por loja, OrderItems e PaymentSplits com snapshots financeiros; valida cotação persistida, subconta ativa e reserva de estoque. Replay sequencial e concorrente pela mesma chave reutiliza o mesmo checkout; falha de constraint compensa a reserva do adapter temporário.
 - T2 do checkout chama PaymentGateway fora da transação local, valida o PIX e persiste ID, código, prazo e estado PENDING. Replay não faz nova chamada. Rejeição definitiva cancela grafo e libera reserva; retorno ambíguo mantém estoque e exige reconciliação.
+- `CheckoutOperations` liga T1/T2, verifica titularidade do endereço via contrato de accounts e consulta checkout/pagamento por cliente. `CheckoutApiController` expõe POST e GET autenticados, com 201/200/202 conforme criação/replay/estado incerto. Beans são habilitados somente com `atelie.orders.enabled=true` e exigem credenciais, tarifa PIX configurada e adapter real de products em produção.
 
 ## Em andamento
 
@@ -87,6 +88,11 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - RED T2: `./mvnw test -q -Dtest=CheckoutPixServiceJpaTest` falhou nos três cenários por `UnsupportedOperationException` do serviço ainda sem implementação.
 - GREEN T2: o mesmo comando passou após a implementação (3 testes, zero falhas e erros). Repetido nesta retomada: `exit 0`; relatório Surefire confirma 3/0/0.
 - Regressão T1/T2: `./mvnw test -q -Dtest=CheckoutPixServiceJpaTest,CheckoutDraftServiceJpaTest` passou (exit 0).
+- RED da orquestração pública: `./mvnw test -q -Dtest=CheckoutOperationsTest` falhou por serviço sem implementação.
+- GREEN da orquestração pública: o mesmo comando passou após validar endereço antes de T1/T2.
+- RED do controller: `./mvnw test -q -Dtest=CheckoutApiControllerTest` falhou por endpoint ainda sem implementação.
+- GREEN do controller: `./mvnw test -q -Dtest=CheckoutOperationsTest,CheckoutApiControllerTest` passou.
+- Suíte completa após o checkout HTTP: `./mvnw test -q` passou (exit 0), 326 testes, zero falhas e erros em 43 relatórios.
 
 ## Commits desta retomada
 
@@ -102,7 +108,8 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - `79eb073` `feat(orders): fingerprint checkout composition for shipping quotes`.
 - `d105a75` `feat(orders): persist shipping quote identity and expiry`.
 - `2eebfdb` `feat(orders): persist idempotent multi-store checkout draft`.
+- `d87cea4` `feat(orders): create PIX outside checkout transaction`.
 
 ## Próximo incremento
 
-- Ligar T1 e T2 a uma interface pública de checkout, expor endpoints autenticados e emitir cotações válidas. Publicação de expiração, webhooks e reconciliação seguem pendentes.
+- Emitir cotações válidas por loja via Melhor Envio e dados de endereço/origem; depois testar entrada HTTP integrada com provedor local. Publicação de expiração, webhooks e reconciliação seguem pendentes.

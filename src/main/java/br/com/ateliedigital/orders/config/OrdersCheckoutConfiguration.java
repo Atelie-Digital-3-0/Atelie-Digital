@@ -1,0 +1,59 @@
+package br.com.ateliedigital.orders.config;
+
+import br.com.ateliedigital.accounts.service.CustomerAddressAccess;
+import br.com.ateliedigital.accounts.service.StorePaymentAccounts;
+import br.com.ateliedigital.orders.integrations.PaymentGateway;
+import br.com.ateliedigital.orders.integrations.abacatepay.AbacatePayPaymentGateway;
+import br.com.ateliedigital.orders.products.StockReservations;
+import br.com.ateliedigital.orders.repositories.CheckoutRepository;
+import br.com.ateliedigital.orders.repositories.PaymentRepository;
+import br.com.ateliedigital.orders.repositories.ShippingQuoteRepository;
+import br.com.ateliedigital.orders.services.*;
+import jakarta.persistence.EntityManager;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.client.RestClient;
+
+import java.time.Clock;
+
+@Configuration
+@ConditionalOnProperty(prefix = "atelie.orders", name = "enabled", havingValue = "true")
+public class OrdersCheckoutConfiguration {
+    @Bean
+    PaymentGateway ordersPaymentGateway(@Value("${atelie.orders.abacatepay.base-url}") String baseUrl,
+                                        @Value("${atelie.orders.abacatepay.token}") String token,
+                                        @Value("${atelie.orders.abacatepay.development:false}") boolean development) {
+        if (baseUrl.isBlank() || token.isBlank()) throw new IllegalStateException("AbacatePay configuration required");
+        return new AbacatePayPaymentGateway(RestClient.builder().baseUrl(baseUrl)
+                .defaultHeader("Authorization", "Bearer " + token).build(), development);
+    }
+
+    @Bean
+    CheckoutDraftService checkoutDraftService(CheckoutRepository checkouts, ShippingQuoteRepository quotes,
+                                              CheckoutCatalogService catalog, StorePaymentAccounts accounts,
+                                              StockReservations stock, EntityManager em,
+                                              PlatformTransactionManager manager,
+                                              @Value("${atelie.orders.expected-pix-fee-cents}") long expectedPixFee) {
+        return new CheckoutDraftServiceImpl(checkouts, quotes, catalog, accounts, stock, em,
+                new TransactionTemplate(manager), Clock.systemUTC(), expectedPixFee);
+    }
+
+    @Bean
+    CheckoutPixService checkoutPixService(CheckoutRepository checkouts, PaymentRepository payments,
+                                          EntityManager em, PaymentGateway gateway, StockReservations stock,
+                                          PlatformTransactionManager manager) {
+        return new CheckoutPixServiceImpl(checkouts, payments, em, gateway, stock,
+                new TransactionTemplate(manager), Clock.systemUTC());
+    }
+
+    @Bean
+    CheckoutOperations checkoutOperations(CustomerAddressAccess addresses, CheckoutDraftService drafts,
+                                          CheckoutPixService pix, CheckoutRepository checkouts,
+                                          PaymentRepository payments) {
+        return new CheckoutOperationsImpl(addresses, drafts, pix, checkouts, payments);
+    }
+}

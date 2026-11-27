@@ -20,11 +20,20 @@ import java.util.Map;
 import java.util.UUID;
 
 @Service
-public class AddressService {
+public class AddressService implements CustomerAddressAccess {
     private final AddressRepository addressRepository;
     private final AccountService accountService;
     private final AddressMapper mapper;
     private final AccountAuditTrail auditTrail;
+
+    @Override
+    @Transactional(readOnly = true)
+    public void requireOwned(UUID accountId, UUID addressId) {
+        if (accountId == null || addressId == null
+                || addressRepository.findByIdAndAccountId(addressId, accountId).isEmpty()) {
+            throw new ResourceNotFoundException("Address not found");
+        }
+    }
 
     public AddressService(AddressRepository addressRepository, AccountService accountService,
                           AddressMapper mapper, AccountAuditTrail auditTrail) {
