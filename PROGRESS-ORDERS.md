@@ -28,22 +28,18 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - Webhooks que chegam antes da resposta PIX permanecem pendentes; `recoverPending(limit)` relê cobranças ligadas posteriormente e concilia sem armazenar payload pessoal. Migration V12 adiciona valor/tarifa minimizados à evidência para recuperar o histórico financeiro. O agendamento Quartz dessa rotina ainda falta.
 - Após T2, a expiração PIX é publicada fora da transação em mensagem JSON persistente com TTL até o prazo efetivo; publisher confirms e `mandatory` detectam falha/rota ausente. Exchanges e filas duráveis com DLX levam a mensagem à fila de processamento. Falha na publicação preserva PIX PENDING e replay não cria cobrança nova; Quartz ainda deve recuperar pelo banco.
 - Consumidor RabbitMQ usa ack manual após conciliação bem-sucedida ou republicação confirmada. Entrega prematura é adiada até o prazo original; PENDING tem retries controlados de 30s, 2min e 5min; tentativas esgotadas e mensagens inválidas vão para DLQ sem requeue infinito. Conciliação e locks no banco tornam entregas duplicadas idempotentes.
+- Quartz executa a cada 60 segundos uma varredura limitada de pagamentos vencidos ou de criação incerta e recupera webhooks pendentes. O estado remoto é consultado fora da transação; a liquidação bloqueia Checkout no PostgreSQL. Isso recupera pagamentos cujo evento de expiração não foi publicado, sem agendar a mesma expiração no Quartz.
 
 ## Em andamento
 
-- `CheckoutController`, `CheckoutService`, `OrderService`, `PaymentService` e `ShipmentService` ainda são esqueletos preexistentes. Os repositórios de orders, a resolução de catálogo e a chamada isolada de cotação já funcionam. Checkout, reserva transacional, webhooks e endpoints seguem sem orquestração funcional.
+- `CheckoutController`, `CheckoutService`, `OrderService`, `PaymentService` e `ShipmentService` são esqueletos preexistentes de outro trabalho e permanecem intactos. O fluxo funcional usa `CheckoutApiController` e serviços próprios.
 
 ## Pendente
 
-- Subcontas e saques no módulo accounts.
-- Persistência, autorização e reconciliação de subcontas, além dos saques no módulo accounts.
 - Serviço de provisionamento autorizado e reconciliação de subcontas, além dos saques no módulo accounts.
-- Módulo products e reserva transacional de estoque.
-- Cotação, contratação de etiquetas e rastreamento no Melhor Envio.
-- Persistência e validação das opções de cotação, contratação de etiquetas e rastreamento no Melhor Envio.
-- Emissão e validação das opções de cotação no fluxo HTTP, contratação de etiquetas e rastreamento no Melhor Envio.
-- Checkout multi-loja completo, autorização REST e idempotência concorrente.
-- Webhooks, RabbitMQ para expiração, Quartz para reconciliação e testes de recuperação.
+- Integração definitiva com products e reserva transacional persistente, sob responsabilidade do módulo products.
+- Contratação de etiquetas e rastreamento no Melhor Envio.
+- Fluxo HTTP integrado com provedores simulados, teste de ack/nack no RabbitMQ real e segurança das rotas adicionais.
 - Documentação operacional e verificação final dos critérios A01–A23.
 
 ## Decisões e dependências
@@ -135,6 +131,9 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - RED do consumidor: `./mvnw test -q -Dtest=PaymentExpirationConsumerTest` falhou por serviço ainda sem implementação.
 - GREEN do consumidor e adapter: `./mvnw test -q -Dtest=PaymentExpirationConsumerTest,RabbitPaymentExpirationPublisherTest` passou, incluindo RabbitMQ real. Teste adicional de mensagem inválida passou como proteção de regressão; sem RED artificial.
 - Suíte completa após consumidor RabbitMQ: `./mvnw test -q` passou (exit 0), 343 testes, zero falhas e erros em 49 relatórios.
+- RED do sweep Quartz: `./mvnw test -q -Dtest=PaymentReconciliationSweepTest` falhou por implementação ainda ausente; GREEN após consultar os candidatos e recuperar webhooks independentemente.
+- RED do job Quartz: `./mvnw test -q -Dtest=PaymentReconciliationJobTest` falhou por `UnsupportedOperationException` do job. A primeira execução após implementar revelou fixture incompleta de `JobExecutionContext`; a fixture foi corrigida. GREEN: `./mvnw test -q -Dtest=PaymentReconciliationJobTest,PaymentReconciliationSweepTest,CheckoutPixServiceJpaTest` passou (exit 0).
+- Suíte completa após Quartz: `./mvnw test -q` passou (exit 0), 345 testes, zero falhas e erros em 51 relatórios.
 
 ## Commits desta retomada
 
@@ -159,7 +158,8 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - `afea43f` `feat(orders): request idempotent manual checkout cancellation`.
 - `f0f6dda` `feat(orders): recover early PIX webhooks with financial evidence`.
 - `a6f2a2e` `feat(orders): publish durable PIX expiration messages`.
+- `d15524b` `feat(orders): consume PIX expiration with controlled retries`.
 
 ## Próximo incremento
 
-- Executar Quartz periódico para recuperar publicações perdidas, pagamentos vencidos/incertos e webhooks pendentes. Depois provisionamento/saques e etiquetas. Validar consumo RabbitMQ real com ack/nack em Testcontainers e fluxo HTTP integrado.
+- Concluir provisionamento/saques, etiquetas e rastreamento. Validar consumo RabbitMQ real com ack/nack em Testcontainers e fluxo HTTP integrado.
