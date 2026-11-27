@@ -66,4 +66,22 @@ class PaymentWebhookIngestionTest {
         assertThrows(SecurityException.class, () -> ingestion.receive(body, secret, "wrong"));
         verifyNoInteractions(events, payments, settlement);
     }
+    @Test void eventArrivingBeforePixResponseIsRecoveredWithoutReplayingRawPii() throws Exception {
+        when(events.saveAndFlush(any(WebhookEvent.class))).thenAnswer(call -> call.getArgument(0));
+        ingestion.receive(body, secret, signature());
+        var saved = org.mockito.ArgumentCaptor.forClass(WebhookEvent.class);
+        verify(events).saveAndFlush(saved.capture());
+        var event = saved.getValue();
+        assertNull(event.processedAt());
+        var payment = mock(Payment.class);
+        var paymentId = UUID.randomUUID();
+        when(payment.id()).thenReturn(paymentId);
+        when(payment.amount()).thenReturn(10_500L);
+        when(payments.findByProviderExternalId("pix_1")).thenReturn(Optional.of(payment));
+        when(settlement.reconcile(paymentId)).thenReturn(PaymentStatus.PAID);
+        when(events.findByProcessedAtIsNullOrderByReceivedAtAsc(any())).thenReturn(java.util.List.of(event));
+        assertEquals(1, ingestion.recoverPending(10));
+        assertNotNull(event.processedAt());
+        verify(settlement).recordTrustedFee(paymentId, 10_500, 80);
+    }
 }

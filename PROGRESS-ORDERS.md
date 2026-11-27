@@ -25,6 +25,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - `PaymentSettlementService` consulta o estado remoto fora da transação, depois bloqueia Checkout e reconcilia Payment, Orders e reserva. `PAID` confirma uma vez; `EXPIRED` remoto cancela e libera; `PENDING` mesmo após prazo local mantém reserva. Pagamento tardio após cancelamento preserva o fato financeiro e sinaliza reconciliação manual, sem reativar estoque/pedidos. Tarifa efetiva ausente permanece nula.
 - Webhook `transparent.completed` verifica secret em tempo constante e HMAC-SHA256 do corpo bruto, versão, ambiente, método PIX, ID e valor. Migration V11 persiste somente ID, hash e referência da cobrança, com unicidade no PostgreSQL. Duplicatas processadas não repetem efeitos. O endpoint público é limitado à rota do webhook e só fica ativo com a configuração explícita de orders. A tarifa efetiva do webhook é persistida após conciliação remota; divergência acima da estimada marca o Checkout para análise.
 - Cancelamento manual autenticado bloqueia Checkout, registra CANCEL_REQUESTED e consulta o PIX remoto fora da transação. Reserva permanece enquanto o provedor retornar PENDING, e só é liberada em estado remoto terminal. Repetição é idempotente; cliente de outro checkout recebe 404 e checkout pago gera conflito 409. Endpoint `POST /api/orders/checkouts/{id}/cancel` retorna 202 quando ainda aguarda confirmação.
+- Webhooks que chegam antes da resposta PIX permanecem pendentes; `recoverPending(limit)` relê cobranças ligadas posteriormente e concilia sem armazenar payload pessoal. Migration V12 adiciona valor/tarifa minimizados à evidência para recuperar o histórico financeiro. O agendamento Quartz dessa rotina ainda falta.
 
 ## Em andamento
 
@@ -121,6 +122,9 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - RED da rota de cancelamento: `./mvnw test -q -Dtest=CheckoutApiControllerTest` falhou por endpoint ainda sem implementação; GREEN após retorno HTTP 202/200.
 - RED do checkout pago: `./mvnw test -q -Dtest=CheckoutPixServiceJpaTest` falhou porque `IllegalStateException` resultaria em 500; GREEN após traduzir para `RuleConflit` (409 no handler global).
 - Suíte completa após cancelamento: `./mvnw test -q` passou (exit 0), 336 testes, zero falhas e erros em 47 relatórios.
+- RED da recuperação de webhook: `./mvnw test -q -Dtest=PaymentWebhookIngestionTest` falhou por rotina ainda sem implementação.
+- GREEN da recuperação: `./mvnw test -q -Dtest=PaymentWebhookIngestionTest,WebhookEventJpaTest` passou com migration V12 no PostgreSQL.
+- Suíte completa após recuperação: `./mvnw test -q` passou (exit 0), 337 testes, zero falhas e erros em 47 relatórios.
 
 ## Commits desta retomada
 
@@ -142,7 +146,8 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - `0e1edcb` `fix(orders): query PIX using documented status endpoint`.
 - `28a5073` `feat(orders): reconcile PIX settlement and stock lifecycle`.
 - `ab453ad` `feat(orders): ingest authenticated PIX webhooks and persist events`.
+- `afea43f` `feat(orders): request idempotent manual checkout cancellation`.
 
 ## Próximo incremento
 
-- Recuperar eventos de webhook ainda não processados via reconciliação, publicar expiração no RabbitMQ e executar Quartz periódico. Depois provisionamento/saques e etiquetas. Testar entrada HTTP integrada com provedores locais.
+- Publicar expiração no RabbitMQ, consumir com acknowledgements e retry; executar Quartz periódico para recuperar publicações e webhooks pendentes. Depois provisionamento/saques e etiquetas.

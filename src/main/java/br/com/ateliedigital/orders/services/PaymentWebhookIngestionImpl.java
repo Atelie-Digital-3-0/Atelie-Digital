@@ -5,6 +5,7 @@ import br.com.ateliedigital.orders.repositories.WebhookEventRepository;
 import br.com.ateliedigital.orders.entities.WebhookEvent;
 import br.com.ateliedigital.orders.enums.PaymentStatus;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import tools.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import java.security.MessageDigest;
@@ -79,7 +80,7 @@ public class PaymentWebhookIngestionImpl implements PaymentWebhookIngestion {
         var stored = events.findByEventId(eventId).orElse(null);
         if (stored == null) {
             try {
-                stored = events.saveAndFlush(new WebhookEvent(eventId, hash, externalId, clock.instant()));
+                stored = events.saveAndFlush(new WebhookEvent(eventId, hash, externalId, clock.instant(), cents, fee));
             } catch (DataIntegrityViolationException race) {
                 stored = events.findByEventId(eventId).orElseThrow(() -> race);
             }
@@ -116,5 +117,22 @@ public class PaymentWebhookIngestionImpl implements PaymentWebhookIngestion {
         } catch (NoSuchAlgorithmException impossible) {
             throw new IllegalStateException("SHA-256 unavailable", impossible);
         }
+    }
+
+    @Override public int recoverPending(int limit) {
+        if (limit < 1 || limit > 100) throw new IllegalArgumentException("Invalid recovery batch size");
+        int processed = 0;
+        for (var event : events.findByProcessedAtIsNullOrderByReceivedAtAsc(PageRequest.of(0, limit))) {
+            if (event.amount() == null || event.fee() == null) continue;
+            var payment = payments.findByProviderExternalId(event.paymentExternalId());
+            if (payment.isEmpty() || payment.get().amount() != event.amount()) continue;
+            if (settlement.reconcile(payment.get().id()) == PaymentStatus.PAID) {
+                settlement.recordTrustedFee(payment.get().id(), event.amount(), event.fee());
+                event.processed(clock.instant());
+                events.save(event);
+                processed++;
+            }
+        }
+        return processed;
     }
 }
