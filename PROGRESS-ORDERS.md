@@ -10,6 +10,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - Grafo JPA de Order, OrderItem, Shipment e PaymentSplit, com migration V8 e teste PostgreSQL. Transições básicas de Order e Shipment cobertas por testes de unidade.
 - Contratos `ProductCatalog` e `StockReservations` e adapter `InMemoryProductsAdapter` exclusivo dos perfis `dev` e `test`.
 - Repositórios Spring Data de Order, Payment e Shipment com consultas por checkout validadas em PostgreSQL.
+- `CheckoutCatalogService` agrupa produtos por loja, consulta preço e disponibilidade atuais e rejeita SKU inválido, produto inativo e dados logísticos inconsistentes.
 
 ## Em andamento
 
@@ -46,6 +47,9 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - GREEN do adapter: `./mvnw test -q -Dtest=InMemoryProductsAdapterTest` passou nos quatro cenários.
 - RED dos repositórios: `./mvnw test -q -Dtest=OrderGraphJpaTest` falhou porque a consulta de pedidos retornava lista vazia.
 - GREEN dos repositórios: o mesmo comando passou com as consultas Spring Data reais.
+- RED do catálogo: `./mvnw test -q -Dtest=CheckoutCatalogServiceTest` falhou em 3 cenários pela ausência da resolução.
+- GREEN do catálogo: o mesmo comando passou com a resolução implementada.
+- Suíte completa após o serviço de catálogo: `./mvnw test -q` passou (exit 0).
 - Um teste adicional de proteção para resposta PIX tardia após falha definitiva já passava com a implementação existente. Foi mantido como regressão, sem alegar RED.
 
 ## Commits desta retomada
@@ -53,7 +57,8 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - `2758caa` `feat(orders): persist order graph and enforce order transitions`.
 - `dac960f` `feat(orders): enforce shipment lifecycle transitions`.
 - `c3ed694` `feat(orders): define products integration contracts and development adapter`.
+- `66d55bf` `feat(orders): query order graph through Spring Data repositories`.
 
 ## Próximo incremento
 
-- Implementar interfaces e serviços de orders. Integrar o contrato temporário de products ao fluxo de checkout com validação de subcontas e cotação.
+- Implementar cotação por loja e contrato de subcontas para que a resolução do catálogo possa alimentar o checkout completo.
