@@ -12,6 +12,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - Repositórios Spring Data de Order, Payment e Shipment com consultas por checkout validadas em PostgreSQL.
 - `CheckoutCatalogService` agrupa produtos por loja, consulta preço e disponibilidade atuais e rejeita SKU inválido, produto inativo e dados logísticos inconsistentes.
 - `ShippingGateway` e `MelhorEnvioShippingGateway` cotam produtos por origem/destino, convertem unidades e usam `custom_price`, com snapshot do retorno da transportadora.
+- `SubAccountGateway` e adapter HTTP AbacatePay v2 para criar e consultar subcontas. As respostas são validadas por ambiente, documento, ID externo e saldos.
 
 ## Em andamento
 
@@ -20,6 +21,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 ## Pendente
 
 - Subcontas e saques no módulo accounts.
+- Persistência, autorização e reconciliação de subcontas, além dos saques no módulo accounts.
 - Módulo products e reserva transacional de estoque.
 - Cotação, contratação de etiquetas e rastreamento no Melhor Envio.
 - Persistência e validação das opções de cotação, contratação de etiquetas e rastreamento no Melhor Envio.
@@ -35,6 +37,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - A documentação oficial do Melhor Envio exige cotação por origem/destino e produtos ou volumes. O carrinho usa a cotação anterior e pode exigir uma etiqueta por volume em algumas transportadoras.
 - A cotação HTTP usa `POST /api/v2/me/shipment/calculate`, converte milímetros/gramas/centavos em centímetros/quilogramas/reais e usa `custom_price`. A autenticação e o User-Agent são configurados no `RestClient` injetado.
 - A integração de criação PIX já usa o contrato v2 documentado. Cancelamento, busca por correlação, habilitação de split e tarifas contratuais ainda exigem validação antes das operações correspondentes.
+- A API de subcontas AbacatePay é idempotente por CPF/CNPJ, mas uma subconta existente pode retornar outro `externalId`; o adapter rejeita esse conflito para evitar vincular a subconta a outra Store. A habilitação comercial da conta ainda precisa ser verificada.
 - Nenhum arquivo do módulo Outbox foi alterado.
 - Arquivos staged e unstaged anteriores à retomada foram identificados. Esqueletos de serviços, controllers e repositórios continuam como trabalho preexistente em aberto.
 
@@ -55,6 +58,8 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - Suíte completa após o serviço de catálogo: `./mvnw test -q` passou (exit 0), com 308 testes, zero falhas e zero erros em 34 arquivos de relatório.
 - RED do frete: `./mvnw test -q -Dtest=MelhorEnvioShippingGatewayTest` falhou em dois cenários pela ausência da cotação.
 - GREEN do frete: o mesmo comando passou com o adapter HTTP implementado.
+- RED das subcontas: `./mvnw test -q -Dtest=AbacatePaySubAccountGatewayTest` falhou nos três cenários pela ausência do gateway.
+- GREEN das subcontas: o mesmo comando passou com criação, consulta e validação locais.
 - Suíte completa após a cotação HTTP: `./mvnw test -q` passou (exit 0), com 310 testes, zero falhas e zero erros.
 - Um teste adicional de proteção para resposta PIX tardia após falha definitiva já passava com a implementação existente. Foi mantido como regressão, sem alegar RED.
 
@@ -69,4 +74,4 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 
 ## Próximo incremento
 
-- Configurar o gateway de frete e persistir referências de cotação verificáveis. Implementar o contrato de subcontas antes do checkout completo.
+- Persistir a vinculação Store–SubAccount, com autorização, estado de provisionamento e reconciliação. Configurar o gateway de frete e persistir referências de cotação verificáveis.
