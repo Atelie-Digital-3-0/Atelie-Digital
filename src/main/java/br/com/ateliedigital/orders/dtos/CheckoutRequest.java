@@ -17,8 +17,12 @@ public record CheckoutRequest(UUID addressId, List<Item> items, List<ShippingSel
     public record Item(UUID productId, UUID skuId, int quantity) {}
     public record ShippingSelection(UUID storeId, UUID quoteId, String serviceId) {}
     public CheckoutRequest normalized() {
+        return normalized(true);
+    }
+    private CheckoutRequest normalized(boolean requireSelection) {
         if (addressId == null || items == null || items.isEmpty() || items.size() > 1000
-                || shippingSelections == null || shippingSelections.isEmpty() || shippingSelections.size() > 10) {
+                || shippingSelections == null || (requireSelection && shippingSelections.isEmpty())
+                || shippingSelections.size() > 10) {
             throw new IllegalArgumentException("Invalid checkout composition");
         }
         record Key(UUID product, UUID sku) {}
@@ -50,7 +54,7 @@ public record CheckoutRequest(UUID addressId, List<Item> items, List<ShippingSel
     public String requestHash() { return hash(true); }
 
     private String hash(boolean includeShippingSelections) {
-        var request = normalized();
+        var request = normalized(includeShippingSelections);
         try {
             var bytes = new ByteArrayOutputStream();
             var data = new DataOutputStream(bytes);

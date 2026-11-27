@@ -3,12 +3,15 @@ package br.com.ateliedigital.orders.config;
 import br.com.ateliedigital.accounts.service.CustomerAddressAccess;
 import br.com.ateliedigital.accounts.service.StorePaymentAccounts;
 import br.com.ateliedigital.orders.integrations.PaymentGateway;
+import br.com.ateliedigital.orders.integrations.ShippingGateway;
 import br.com.ateliedigital.orders.integrations.abacatepay.AbacatePayPaymentGateway;
+import br.com.ateliedigital.orders.integrations.melhorenvio.MelhorEnvioShippingGateway;
 import br.com.ateliedigital.orders.products.StockReservations;
 import br.com.ateliedigital.orders.repositories.CheckoutRepository;
 import br.com.ateliedigital.orders.repositories.PaymentRepository;
 import br.com.ateliedigital.orders.repositories.ShippingQuoteRepository;
 import br.com.ateliedigital.orders.services.*;
+import br.com.ateliedigital.store.service.StoreShippingOrigins;
 import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -55,5 +58,25 @@ public class OrdersCheckoutConfiguration {
                                           CheckoutPixService pix, CheckoutRepository checkouts,
                                           PaymentRepository payments) {
         return new CheckoutOperationsImpl(addresses, drafts, pix, checkouts, payments);
+    }
+
+    @Bean
+    ShippingGateway ordersShippingGateway(@Value("${atelie.orders.melhorenvio.base-url}") String baseUrl,
+                                          @Value("${atelie.orders.melhorenvio.token}") String token,
+                                          @Value("${atelie.orders.melhorenvio.user-agent}") String userAgent,
+                                          tools.jackson.databind.ObjectMapper mapper) {
+        if (baseUrl.isBlank() || token.isBlank() || userAgent.isBlank()) {
+            throw new IllegalStateException("Melhor Envio configuration required");
+        }
+        return new MelhorEnvioShippingGateway(RestClient.builder().baseUrl(baseUrl)
+                .defaultHeader("Authorization", "Bearer " + token)
+                .defaultHeader("User-Agent", userAgent).build(), mapper);
+    }
+
+    @Bean
+    ShippingQuoteService shippingQuoteService(CustomerAddressAccess destinations, StoreShippingOrigins origins,
+                                              CheckoutCatalogService catalog, ShippingGateway gateway,
+                                              ShippingQuoteRepository quotes) {
+        return new ShippingQuoteServiceImpl(destinations, origins, catalog, gateway, quotes, Clock.systemUTC());
     }
 }

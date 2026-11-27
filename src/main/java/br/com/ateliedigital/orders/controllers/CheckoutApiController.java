@@ -3,6 +3,7 @@ package br.com.ateliedigital.orders.controllers;
 import br.com.ateliedigital.accounts.service.AccountService;
 import br.com.ateliedigital.orders.dtos.CheckoutRequest;
 import br.com.ateliedigital.orders.services.CheckoutOperations;
+import br.com.ateliedigital.orders.services.ShippingQuoteService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.HttpStatus;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -18,10 +19,12 @@ import java.util.UUID;
 public class CheckoutApiController {
     private final AccountService accounts;
     private final CheckoutOperations checkouts;
+    private final ShippingQuoteService quotes;
 
-    public CheckoutApiController(AccountService accounts, CheckoutOperations checkouts) {
+    public CheckoutApiController(AccountService accounts, CheckoutOperations checkouts, ShippingQuoteService quotes) {
         this.accounts = accounts;
         this.checkouts = checkouts;
+        this.quotes = quotes;
     }
 
     @PostMapping
@@ -38,5 +41,11 @@ public class CheckoutApiController {
     public CheckoutOperations.CheckoutView get(JwtAuthenticationToken authentication,
                                                 @PathVariable UUID checkoutId) {
         return checkouts.get(accounts.getCurrent(authentication).getId(), checkoutId);
+    }
+
+    @PostMapping("/quotes")
+    public java.util.List<ShippingQuoteService.Option> quote(JwtAuthenticationToken authentication,
+                                                               @RequestBody ShippingQuoteService.Request request) {
+        return quotes.quote(accounts.getCurrent(authentication).getId(), request);
     }
 }

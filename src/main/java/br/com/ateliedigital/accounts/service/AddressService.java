@@ -35,6 +35,18 @@ public class AddressService implements CustomerAddressAccess {
         }
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Destination destination(UUID accountId, UUID addressId) {
+        var address = addressRepository.findByIdAndAccountId(addressId, accountId)
+                .orElseThrow(() -> new ResourceNotFoundException("Address not found"));
+        var snapshot = new tools.jackson.databind.ObjectMapper().writeValueAsString(java.util.Map.of(
+                "postalCode", address.getZipCode(), "street", address.getStreet(),
+                "number", address.getNumber(), "neighborhood", address.getNeighborhood(),
+                "city", address.getCity(), "state", address.getState()));
+        return new Destination(address.getZipCode(), snapshot);
+    }
+
     public AddressService(AddressRepository addressRepository, AccountService accountService,
                           AddressMapper mapper, AccountAuditTrail auditTrail) {
         this.addressRepository = addressRepository;

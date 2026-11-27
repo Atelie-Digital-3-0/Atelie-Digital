@@ -20,6 +20,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - T1 do checkout persiste Checkout, Payment CREATING, uma Order e Shipment por loja, OrderItems e PaymentSplits com snapshots financeiros; valida cotação persistida, subconta ativa e reserva de estoque. Replay sequencial e concorrente pela mesma chave reutiliza o mesmo checkout; falha de constraint compensa a reserva do adapter temporário.
 - T2 do checkout chama PaymentGateway fora da transação local, valida o PIX e persiste ID, código, prazo e estado PENDING. Replay não faz nova chamada. Rejeição definitiva cancela grafo e libera reserva; retorno ambíguo mantém estoque e exige reconciliação.
 - `CheckoutOperations` liga T1/T2, verifica titularidade do endereço via contrato de accounts e consulta checkout/pagamento por cliente. `CheckoutApiController` expõe POST e GET autenticados, com 201/200/202 conforme criação/replay/estado incerto. Beans são habilitados somente com `atelie.orders.enabled=true` e exigem credenciais, tarifa PIX configurada e adapter real de products em produção.
+- Cotação de frete por loja usa os endereços cadastrados do cliente e da Store, consulta Melhor Envio fora de transação longa, persiste opções vinculadas ao hash de composição e devolve IDs para seleção no checkout. `POST /api/orders/checkouts/quotes` exige cliente autenticado. O hash da composição funciona antes de haver seleção de frete.
 
 ## Em andamento
 
@@ -93,6 +94,13 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - RED do controller: `./mvnw test -q -Dtest=CheckoutApiControllerTest` falhou por endpoint ainda sem implementação.
 - GREEN do controller: `./mvnw test -q -Dtest=CheckoutOperationsTest,CheckoutApiControllerTest` passou.
 - Suíte completa após o checkout HTTP: `./mvnw test -q` passou (exit 0), 326 testes, zero falhas e erros em 43 relatórios.
+- RED do hash pré-cotação: `./mvnw test -q -Dtest=CheckoutRequestTest` falhou porque seleção vazia invalidava a composição.
+- GREEN do hash pré-cotação: o mesmo comando passou após separar validação de composição e checkout.
+- RED da cotação: `./mvnw test -q -Dtest=ShippingQuoteFlowJpaTest` falhou por serviço ainda sem implementação (após completar assinatura mínima de endereço).
+- GREEN da cotação e seleção: `./mvnw test -q -Dtest=ShippingQuoteFlowJpaTest,CheckoutRequestTest` passou.
+- RED do endpoint de cotação: `./mvnw test -q -Dtest=CheckoutApiControllerTest` falhou por endpoint sem implementação.
+- GREEN do endpoint e fluxo: `./mvnw test -q -Dtest=CheckoutApiControllerTest,ShippingQuoteFlowJpaTest,CheckoutRequestTest` passou.
+- Suíte completa após cotação: `./mvnw test -q` passou (exit 0), 327 testes, zero falhas e erros em 44 relatórios.
 
 ## Commits desta retomada
 
@@ -109,7 +117,8 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - `d105a75` `feat(orders): persist shipping quote identity and expiry`.
 - `2eebfdb` `feat(orders): persist idempotent multi-store checkout draft`.
 - `d87cea4` `feat(orders): create PIX outside checkout transaction`.
+- `e1898c4` `feat(orders): expose authenticated checkout creation and payment query`.
 
 ## Próximo incremento
 
-- Emitir cotações válidas por loja via Melhor Envio e dados de endereço/origem; depois testar entrada HTTP integrada com provedor local. Publicação de expiração, webhooks e reconciliação seguem pendentes.
+- Implementar confirmação de pagamento e reservas de estoque por evidência autenticada/reconciliada; depois webhooks, cancelamento e expiração. Testar entrada HTTP integrada com provedores locais. Publicação e reconciliação seguem pendentes.

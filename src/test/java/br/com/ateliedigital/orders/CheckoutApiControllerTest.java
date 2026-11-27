@@ -6,6 +6,7 @@ import br.com.ateliedigital.orders.controllers.CheckoutApiController;
 import br.com.ateliedigital.orders.dtos.CheckoutRequest;
 import br.com.ateliedigital.orders.enums.PaymentStatus;
 import br.com.ateliedigital.orders.services.CheckoutOperations;
+import br.com.ateliedigital.orders.services.ShippingQuoteService;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -28,7 +29,8 @@ class CheckoutApiControllerTest {
         var created = new CheckoutOperations.CheckoutView(UUID.randomUUID(), UUID.randomUUID(),
                 PaymentStatus.PENDING, "PIX", true);
         when(checkouts.create(customer, "key", request)).thenReturn(created);
-        var controller = new CheckoutApiController(accounts, checkouts);
+        var quotes = mock(ShippingQuoteService.class);
+        var controller = new CheckoutApiController(accounts, checkouts, quotes);
         var result = controller.create(auth, "key", request);
         assertEquals(201, result.getStatusCode().value());
         assertEquals(created, result.getBody());
@@ -43,5 +45,10 @@ class CheckoutApiControllerTest {
         assertEquals(200, controller.create(auth, "replay", request).getStatusCode().value());
         when(checkouts.get(customer, created.checkoutId())).thenReturn(replay);
         assertEquals(replay, controller.get(auth, created.checkoutId()));
+        var quoteRequest = new ShippingQuoteService.Request(request.addressId(), request.items());
+        var option = new ShippingQuoteService.Option(UUID.randomUUID(), UUID.randomUUID(), "1",
+                "Carrier", 500, 4, java.time.Instant.now().plusSeconds(300));
+        when(quotes.quote(customer, quoteRequest)).thenReturn(List.of(option));
+        assertEquals(List.of(option), controller.quote(auth, quoteRequest));
     }
 }

@@ -50,5 +50,6 @@ class CheckoutRequestTest {
                 new Item(product, sku, 2)).compositionHash());
         assertNotEquals(original.compositionHash(), new CheckoutRequest(UUID.randomUUID(),
                 original.items(), original.shippingSelections()).compositionHash());
+        assertEquals(original.compositionHash(), new CheckoutRequest(address, original.items(), List.of()).compositionHash());
     }
 }

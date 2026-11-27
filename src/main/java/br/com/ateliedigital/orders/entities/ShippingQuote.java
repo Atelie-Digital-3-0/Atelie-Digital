@@ -52,6 +52,7 @@ public class ShippingQuote {
 
     public UUID id() { return id; }
     public UUID storeId() { return storeId; }
+    public String serviceId() { return serviceId; }
     public long priceInCents() { return priceInCents; }
     public String originSnapshot() { return originSnapshot; }
     public String destinationSnapshot() { return destinationSnapshot; }
