@@ -57,4 +57,12 @@ class PaymentTest {
         rejected.failCreationDefinitively();
         assertEquals(PaymentStatus.FAILED,rejected.status());
     }
+    @Test void definitiveCreationFailureCannotBecomePendingAfterDelayedResponse() {
+        var payment = payment();
+        payment.failCreationDefinitively();
+        assertThrows(IllegalStateException.class,
+                () -> payment.recordCreated("pix_late", now.plusSeconds(900), "code"));
+        assertEquals(PaymentStatus.FAILED, payment.status());
+        assertNull(payment.providerExternalId());
+    }
 }
