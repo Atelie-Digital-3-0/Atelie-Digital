@@ -8,6 +8,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - Cálculo de comissão e split por loja, normalização de itens e regras básicas de ciclo de vida de Checkout e Payment.
 - Adaptador de criação PIX AbacatePay v2, com testes de contrato HTTP local. O uso comercial depende de validação da conta.
 - Grafo JPA de Order, OrderItem, Shipment e PaymentSplit, com migration V8 e teste PostgreSQL. Transições básicas de Order e Shipment cobertas por testes de unidade.
+- Contratos `ProductCatalog` e `StockReservations` e adapter `InMemoryProductsAdapter` exclusivo dos perfis `dev` e `test`.
 
 ## Em andamento
 
@@ -26,6 +27,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 
 - Branch atual: `feature/orders`. Não houve push nesta retomada.
 - O módulo products ainda não existe no repositório. O trabalho de orders prossegue em incrementos independentes.
+- O adapter em memória usa três produtos determinísticos de duas lojas, inclusive SKU e produto inativo. A concorrência é protegida por sincronização local. Ele não substitui a reserva transacional em PostgreSQL. Contratos para a implementação definitiva estão em `docs/orders-products-integration.md`.
 - A documentação oficial do Melhor Envio exige cotação por origem/destino e produtos ou volumes. O carrinho usa a cotação anterior e pode exigir uma etiqueta por volume em algumas transportadoras.
 - A integração de criação PIX já usa o contrato v2 documentado. Cancelamento, busca por correlação, habilitação de split e tarifas contratuais ainda exigem validação antes das operações correspondentes.
 - Nenhum arquivo do módulo Outbox foi alterado.
@@ -39,6 +41,8 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - RED: `./mvnw test -q -Dtest=ShipmentLifecycleTest` falhou em 2 testes pela ausência das transições de Shipment.
 - GREEN: `./mvnw test -q -Dtest=ShipmentLifecycleTest,OrderGraphJpaTest` passou.
 - Validação final desta retomada: `./mvnw test -q` passou (exit 0) após os dois incrementos.
+- RED do adapter: `./mvnw test -q -Dtest=InMemoryProductsAdapterTest` falhou nos três cenários iniciais por ausência de comportamento. Novo cenário de produto inativo falhou porque o produto não existia.
+- GREEN do adapter: `./mvnw test -q -Dtest=InMemoryProductsAdapterTest` passou nos quatro cenários.
 - Um teste adicional de proteção para resposta PIX tardia após falha definitiva já passava com a implementação existente. Foi mantido como regressão, sem alegar RED.
 
 ## Commits desta retomada
@@ -48,4 +52,4 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 
 ## Próximo incremento
 
-- Completar os repositórios e interfaces de serviço do grafo de orders com testes de persistência e regras de acesso, enquanto os contratos de products e subcontas são definidos.
+- Completar os repositórios e interfaces de serviço de orders. Integrar o contrato temporário de products ao fluxo de checkout com validação de subcontas e cotação.
