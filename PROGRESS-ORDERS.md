@@ -13,6 +13,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - `CheckoutCatalogService` agrupa produtos por loja, consulta preço e disponibilidade atuais e rejeita SKU inválido, produto inativo e dados logísticos inconsistentes.
 - `ShippingGateway` e `MelhorEnvioShippingGateway` cotam produtos por origem/destino, convertem unidades e usam `custom_price`, com snapshot do retorno da transportadora.
 - `SubAccountGateway` e adapter HTTP AbacatePay v2 para criar e consultar subcontas. As respostas são validadas por ambiente, documento, ID externo e saldos.
+- Entidade `SubAccount` e migration V9 com vínculo único por Store, correlação única, ID remoto único e estado local de provisionamento.
 
 ## Em andamento
 
@@ -22,6 +23,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 
 - Subcontas e saques no módulo accounts.
 - Persistência, autorização e reconciliação de subcontas, além dos saques no módulo accounts.
+- Serviço de provisionamento autorizado e reconciliação de subcontas, além dos saques no módulo accounts.
 - Módulo products e reserva transacional de estoque.
 - Cotação, contratação de etiquetas e rastreamento no Melhor Envio.
 - Persistência e validação das opções de cotação, contratação de etiquetas e rastreamento no Melhor Envio.
@@ -60,6 +62,8 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - GREEN do frete: o mesmo comando passou com o adapter HTTP implementado.
 - RED das subcontas: `./mvnw test -q -Dtest=AbacatePaySubAccountGatewayTest` falhou nos três cenários pela ausência do gateway.
 - GREEN das subcontas: o mesmo comando passou com criação, consulta e validação locais.
+- RED da persistência: `./mvnw test -q -Dtest=SubAccountJpaTest` falhou porque SubAccount ainda não era entidade JPA.
+- GREEN da persistência: o mesmo comando passou com a migration V9 e unicidade validada no PostgreSQL.
 - Suíte completa após a cotação HTTP: `./mvnw test -q` passou (exit 0), com 310 testes, zero falhas e zero erros.
 - Um teste adicional de proteção para resposta PIX tardia após falha definitiva já passava com a implementação existente. Foi mantido como regressão, sem alegar RED.
 
@@ -71,7 +75,8 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - `66d55bf` `feat(orders): query order graph through Spring Data repositories`.
 - `12af199` `feat(orders): resolve checkout items from product catalog`.
 - `02614ff` `feat(orders): quote shipping through Melhor Envio`.
+- `a1dadee` `feat(accounts): add AbacatePay subaccount gateway`.
 
 ## Próximo incremento
 
-- Persistir a vinculação Store–SubAccount, com autorização, estado de provisionamento e reconciliação. Configurar o gateway de frete e persistir referências de cotação verificáveis.
+- Implementar o serviço de provisionamento Store–SubAccount com autorização, estado incerto e reconciliação. Configurar o gateway de frete e persistir referências de cotação verificáveis.
