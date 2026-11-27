@@ -64,6 +64,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - GREEN das subcontas: o mesmo comando passou com criação, consulta e validação locais.
 - RED da persistência: `./mvnw test -q -Dtest=SubAccountJpaTest` falhou porque SubAccount ainda não era entidade JPA.
 - GREEN da persistência: o mesmo comando passou com a migration V9 e unicidade validada no PostgreSQL.
+- Suíte completa após a migration V9: `./mvnw test -q` passou (exit 0), com 314 testes, zero falhas e zero erros.
 - Suíte completa após a cotação HTTP: `./mvnw test -q` passou (exit 0), com 310 testes, zero falhas e zero erros.
 - Um teste adicional de proteção para resposta PIX tardia após falha definitiva já passava com a implementação existente. Foi mantido como regressão, sem alegar RED.
 
@@ -76,6 +77,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - `12af199` `feat(orders): resolve checkout items from product catalog`.
 - `02614ff` `feat(orders): quote shipping through Melhor Envio`.
 - `a1dadee` `feat(accounts): add AbacatePay subaccount gateway`.
+- `0716418` `feat(accounts): persist store payment subaccounts`.
 
 ## Próximo incremento
 
