@@ -16,6 +16,19 @@ public class Shipment {
     private long quotedAmount;
     private Long actualAmount;
     protected Shipment() {}
+    public ShipmentStatus status() { return status; }
+    public void requestLabel() { transition(ShipmentStatus.PENDING, ShipmentStatus.LABEL_REQUESTED); }
+    public void markLabelPurchased() { transition(ShipmentStatus.LABEL_REQUESTED, ShipmentStatus.LABEL_PURCHASED); }
+    public void markLabelGenerated() { transition(ShipmentStatus.LABEL_PURCHASED, ShipmentStatus.LABEL_GENERATED); }
+    public void markShipped() { transition(ShipmentStatus.LABEL_GENERATED, ShipmentStatus.SHIPPED); }
+    public void markDelivered() { transition(ShipmentStatus.SHIPPED, ShipmentStatus.DELIVERED); }
+    public void cancel() { transition(ShipmentStatus.PENDING, ShipmentStatus.CANCELLED); }
+
+    private void transition(ShipmentStatus from, ShipmentStatus to) {
+        if (status == to) return;
+        if (status != from) throw new IllegalStateException("Invalid shipment transition from " + status + " to " + to);
+        status = to;
+    }
     public Shipment(Order order, String quoteSnapshot, long quotedAmount) {
         if (order == null || quoteSnapshot == null || quoteSnapshot.isBlank() || quotedAmount < 0) {
             throw new IllegalArgumentException("Invalid shipment snapshot");
