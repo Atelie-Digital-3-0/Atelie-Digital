@@ -27,10 +27,22 @@ public class RabbitPaymentExpirationPublisher implements PaymentExpirationPublis
             throw new IllegalArgumentException("Expiration identity required");
         }
         long delay = Math.max(1, Duration.between(clock.instant(), expiresAt).toMillis());
+        send(paymentId, checkoutId, expiresAt, 0, delay);
+    }
+
+    @Override public void retry(UUID paymentId, UUID checkoutId, Instant expiresAt, int attempt, Duration delay) {
+        if (paymentId == null || checkoutId == null || expiresAt == null || attempt < 1 || attempt > 3
+                || delay == null || delay.isNegative() || delay.isZero() || delay.compareTo(Duration.ofMinutes(5)) > 0) {
+            throw new IllegalArgumentException("Invalid expiration retry");
+        }
+        send(paymentId, checkoutId, expiresAt, attempt, delay.toMillis());
+    }
+
+    private void send(UUID paymentId, UUID checkoutId, Instant expiresAt, int attempt, long delay) {
         var body = mapper.writeValueAsBytes(Map.of(
                 "eventId", UUID.randomUUID().toString(), "paymentId", paymentId.toString(),
                 "checkoutId", checkoutId.toString(), "expiresAt", expiresAt.toString(),
-                "attempt", 0, "schemaVersion", 1));
+                "attempt", attempt, "schemaVersion", 1));
         var properties = new MessageProperties();
         properties.setContentType(MessageProperties.CONTENT_TYPE_JSON);
         properties.setDeliveryMode(MessageDeliveryMode.PERSISTENT);

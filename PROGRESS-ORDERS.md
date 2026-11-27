@@ -27,6 +27,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - Cancelamento manual autenticado bloqueia Checkout, registra CANCEL_REQUESTED e consulta o PIX remoto fora da transação. Reserva permanece enquanto o provedor retornar PENDING, e só é liberada em estado remoto terminal. Repetição é idempotente; cliente de outro checkout recebe 404 e checkout pago gera conflito 409. Endpoint `POST /api/orders/checkouts/{id}/cancel` retorna 202 quando ainda aguarda confirmação.
 - Webhooks que chegam antes da resposta PIX permanecem pendentes; `recoverPending(limit)` relê cobranças ligadas posteriormente e concilia sem armazenar payload pessoal. Migration V12 adiciona valor/tarifa minimizados à evidência para recuperar o histórico financeiro. O agendamento Quartz dessa rotina ainda falta.
 - Após T2, a expiração PIX é publicada fora da transação em mensagem JSON persistente com TTL até o prazo efetivo; publisher confirms e `mandatory` detectam falha/rota ausente. Exchanges e filas duráveis com DLX levam a mensagem à fila de processamento. Falha na publicação preserva PIX PENDING e replay não cria cobrança nova; Quartz ainda deve recuperar pelo banco.
+- Consumidor RabbitMQ usa ack manual após conciliação bem-sucedida ou republicação confirmada. Entrega prematura é adiada até o prazo original; PENDING tem retries controlados de 30s, 2min e 5min; tentativas esgotadas e mensagens inválidas vão para DLQ sem requeue infinito. Conciliação e locks no banco tornam entregas duplicadas idempotentes.
 
 ## Em andamento
 
@@ -131,6 +132,9 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - RED do adapter RabbitMQ: `./mvnw test -q -Dtest=RabbitPaymentExpirationPublisherTest` falhou por publisher ainda sem implementação, com RabbitMQ Testcontainers real.
 - GREEN do adapter: o mesmo comando passou após publicação persistente, confirm e dead lettering. O teste passou a verificar `receivedDeliveryMode`, propriedade usada por mensagens recebidas do broker; não foi removida a verificação de persistência.
 - Suíte completa após publisher RabbitMQ: `./mvnw test -q` passou (exit 0), 339 testes, zero falhas e erros em 48 relatórios.
+- RED do consumidor: `./mvnw test -q -Dtest=PaymentExpirationConsumerTest` falhou por serviço ainda sem implementação.
+- GREEN do consumidor e adapter: `./mvnw test -q -Dtest=PaymentExpirationConsumerTest,RabbitPaymentExpirationPublisherTest` passou, incluindo RabbitMQ real. Teste adicional de mensagem inválida passou como proteção de regressão; sem RED artificial.
+- Suíte completa após consumidor RabbitMQ: `./mvnw test -q` passou (exit 0), 343 testes, zero falhas e erros em 49 relatórios.
 
 ## Commits desta retomada
 
@@ -154,7 +158,8 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - `ab453ad` `feat(orders): ingest authenticated PIX webhooks and persist events`.
 - `afea43f` `feat(orders): request idempotent manual checkout cancellation`.
 - `f0f6dda` `feat(orders): recover early PIX webhooks with financial evidence`.
+- `a6f2a2e` `feat(orders): publish durable PIX expiration messages`.
 
 ## Próximo incremento
 
-- Implementar consumidor da fila de expiração com ack manual e retry controlado; executar Quartz periódico para recuperar publicações e webhooks pendentes. Depois provisionamento/saques e etiquetas. A topologia RabbitMQ já está declarada, mas o consumidor ainda falta.
+- Executar Quartz periódico para recuperar publicações perdidas, pagamentos vencidos/incertos e webhooks pendentes. Depois provisionamento/saques e etiquetas. Validar consumo RabbitMQ real com ack/nack em Testcontainers e fluxo HTTP integrado.

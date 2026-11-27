@@ -13,6 +13,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.beans.factory.annotation.Qualifier;
 import tools.jackson.databind.ObjectMapper;
 import java.time.Clock;
+import br.com.ateliedigital.orders.services.PaymentSettlementService;
 
 @Configuration
 @ConditionalOnProperty(prefix = "atelie.orders", name = "enabled", havingValue = "true")
@@ -53,5 +54,10 @@ public class PaymentExpirationRabbitConfiguration {
         var rabbit = new RabbitTemplate(connectionFactory);
         rabbit.setMandatory(true);
         return new RabbitPaymentExpirationPublisher(rabbit, mapper, Clock.systemUTC());
+    }
+    @Bean PaymentExpirationConsumer ordersPaymentExpirationConsumer(PaymentSettlementService settlement,
+                                                                     PaymentExpirationPublisher publisher,
+                                                                     ObjectMapper mapper) {
+        return new PaymentExpirationConsumer(settlement, publisher, mapper, Clock.systemUTC());
     }
 }
