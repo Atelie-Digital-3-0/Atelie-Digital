@@ -1,6 +1,9 @@
 package br.com.ateliedigital.orders;
 
 import br.com.ateliedigital.orders.entities.*;
+import br.com.ateliedigital.orders.repositories.OrderRepository;
+import br.com.ateliedigital.orders.repositories.PaymentRepository;
+import br.com.ateliedigital.orders.repositories.ShipmentRepository;
 import br.com.ateliedigital.support.PostgresIntegrationTest;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
@@ -13,6 +16,9 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class OrderGraphJpaTest extends PostgresIntegrationTest {
     @Autowired EntityManager em;
+    @Autowired OrderRepository orders;
+    @Autowired PaymentRepository payments;
+    @Autowired ShipmentRepository shipments;
     @Test @Transactional void twoStoresShareOnePaymentAndKeepIndependentSnapshots() {
         for (Class<?> type : List.of(Order.class,OrderItem.class,Shipment.class,PaymentSplit.class)) {
             assertTrue(em.getMetamodel().getEntities().stream().anyMatch(e -> e.getJavaType() == type),
@@ -44,6 +50,9 @@ class OrderGraphJpaTest extends PostgresIntegrationTest {
         assertEquals("28500", values[2].toString());
         assertEquals(2L, em.createQuery("select count(s) from Shipment s where s.order.checkout.id=:id",Long.class)
                 .setParameter("id",checkout.id()).getSingleResult());
+        assertEquals(2, orders.findByCheckoutId(checkout.id()).size());
+        assertEquals(1, payments.findByCheckoutId(checkout.id()).size());
+        assertEquals(2, shipments.findByOrderCheckoutId(checkout.id()).size());
         assertEquals(List.of("Product snapshot","Product snapshot"),em.createQuery(
                 "select i.productNameSnapshot from OrderItem i where i.order.checkout.id=:id",String.class)
                 .setParameter("id",checkout.id()).getResultList());
