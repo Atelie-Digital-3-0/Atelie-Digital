@@ -7,7 +7,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - Histórico de Checkout e Payment, constraints e migration V7, com testes de persistência.
 - Cálculo de comissão e split por loja, normalização de itens e regras básicas de ciclo de vida de Checkout e Payment.
 - Adaptador de criação PIX AbacatePay v2, com testes de contrato HTTP local. O uso comercial depende de validação da conta.
-- Grafo JPA de Order, OrderItem, Shipment e PaymentSplit, com migration V8 e teste PostgreSQL. Transições básicas de Order cobertas por testes de unidade.
+- Grafo JPA de Order, OrderItem, Shipment e PaymentSplit, com migration V8 e teste PostgreSQL. Transições básicas de Order e Shipment cobertas por testes de unidade.
 
 ## Em andamento
 
@@ -36,11 +36,15 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - Baseline: `./mvnw test -q` passou com o estado inicial, incluindo a migration V8 e `OrderGraphJpaTest`.
 - RED: `./mvnw test -q -Dtest=OrderLifecycleTest` falhou em 2 testes pela ausência das transições de Order.
 - GREEN: `./mvnw test -q -Dtest=OrderLifecycleTest,OrderGraphJpaTest,PaymentTest` passou.
+- RED: `./mvnw test -q -Dtest=ShipmentLifecycleTest` falhou em 2 testes pela ausência das transições de Shipment.
+- GREEN: `./mvnw test -q -Dtest=ShipmentLifecycleTest,OrderGraphJpaTest` passou.
+- Validação final desta retomada: `./mvnw test -q` passou (exit 0) após os dois incrementos.
 - Um teste adicional de proteção para resposta PIX tardia após falha definitiva já passava com a implementação existente. Foi mantido como regressão, sem alegar RED.
 
 ## Commits desta retomada
 
 - `2758caa` `feat(orders): persist order graph and enforce order transitions`.
+- `dac960f` `feat(orders): enforce shipment lifecycle transitions`.
 
 ## Próximo incremento
 
