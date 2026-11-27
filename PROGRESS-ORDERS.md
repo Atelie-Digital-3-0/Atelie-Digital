@@ -18,7 +18,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 
 ## Em andamento
 
-- Serviços e repositórios de orders ainda são esqueletos. Checkout, cotação, reserva de estoque, webhooks e endpoints seguem sem orquestração funcional.
+- `CheckoutController`, `CheckoutService`, `OrderService`, `PaymentService` e `ShipmentService` ainda são esqueletos preexistentes. Os repositórios de orders, a resolução de catálogo e a chamada isolada de cotação já funcionam. Checkout, reserva transacional, webhooks e endpoints seguem sem orquestração funcional.
 
 ## Pendente
 
