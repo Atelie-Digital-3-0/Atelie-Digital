@@ -7,6 +7,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - Histórico de Checkout e Payment, constraints e migration V7, com testes de persistência.
 - Cálculo de comissão e split por loja, normalização de itens e regras básicas de ciclo de vida de Checkout e Payment.
 - Hash canônico de composição de itens e endereço para vincular cotações sem depender da opção de frete selecionada.
+- Cotações de frete persistidas com migration V10, vinculadas a cliente, loja, endereço, composição, serviço e prazo; seleção desatualizada é rejeitada pelo domínio.
 - Adaptador de criação PIX AbacatePay v2, com testes de contrato HTTP local. O uso comercial depende de validação da conta.
 - Grafo JPA de Order, OrderItem, Shipment e PaymentSplit, com migration V8 e teste PostgreSQL. Transições básicas de Order e Shipment cobertas por testes de unidade.
 - Contratos `ProductCatalog` e `StockReservations` e adapter `InMemoryProductsAdapter` exclusivo dos perfis `dev` e `test`.
@@ -29,6 +30,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - Módulo products e reserva transacional de estoque.
 - Cotação, contratação de etiquetas e rastreamento no Melhor Envio.
 - Persistência e validação das opções de cotação, contratação de etiquetas e rastreamento no Melhor Envio.
+- Emissão e validação das opções de cotação no fluxo HTTP, contratação de etiquetas e rastreamento no Melhor Envio.
 - Checkout multi-loja completo, autorização REST e idempotência concorrente.
 - Webhooks, RabbitMQ para expiração, Quartz para reconciliação e testes de recuperação.
 - Documentação operacional e verificação final dos critérios A01–A23.
@@ -71,6 +73,8 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - Suíte completa após a elegibilidade: `./mvnw test -q` passou (exit 0), com 316 testes, zero falhas e zero erros.
 - RED do hash de composição: `./mvnw test -q -Dtest=CheckoutRequestTest` falhou ao comparar quantidades e endereços distintos.
 - GREEN do hash de composição: o mesmo comando passou após a implementação.
+- RED da cotação persistida: `./mvnw test -q -Dtest=ShippingQuoteJpaTest` falhou porque a cotação não era entidade JPA.
+- GREEN da cotação persistida: o mesmo comando passou com a migration V10 e validação de identidade e prazo.
 - Suíte completa após a migration V9: `./mvnw test -q` passou (exit 0), com 314 testes, zero falhas e zero erros.
 - Suíte completa após a cotação HTTP: `./mvnw test -q` passou (exit 0), com 310 testes, zero falhas e zero erros.
 - Um teste adicional de proteção para resposta PIX tardia após falha definitiva já passava com a implementação existente. Foi mantido como regressão, sem alegar RED.
@@ -86,7 +90,8 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - `a1dadee` `feat(accounts): add AbacatePay subaccount gateway`.
 - `0716418` `feat(accounts): persist store payment subaccounts`.
 - `c8f0a6f` `feat(accounts): require active subaccount for store splits`.
+- `79eb073` `feat(orders): fingerprint checkout composition for shipping quotes`.
 
 ## Próximo incremento
 
-- Persistir e validar referências de cotação verificáveis por composição, cliente e prazo; depois orquestrar checkout T1/T2 com PIX fora da transação. Provisionamento de subcontas permanece pendente.
+- Implementar a emissão de cotações por loja e a validação da seleção persistida; depois orquestrar checkout T1/T2 com PIX fora da transação. Provisionamento de subcontas permanece pendente.
