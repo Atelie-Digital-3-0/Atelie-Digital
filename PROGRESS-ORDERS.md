@@ -26,6 +26,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - Webhook `transparent.completed` verifica secret em tempo constante e HMAC-SHA256 do corpo bruto, versão, ambiente, método PIX, ID e valor. Migration V11 persiste somente ID, hash e referência da cobrança, com unicidade no PostgreSQL. Duplicatas processadas não repetem efeitos. O endpoint público é limitado à rota do webhook e só fica ativo com a configuração explícita de orders. A tarifa efetiva do webhook é persistida após conciliação remota; divergência acima da estimada marca o Checkout para análise.
 - Cancelamento manual autenticado bloqueia Checkout, registra CANCEL_REQUESTED e consulta o PIX remoto fora da transação. Reserva permanece enquanto o provedor retornar PENDING, e só é liberada em estado remoto terminal. Repetição é idempotente; cliente de outro checkout recebe 404 e checkout pago gera conflito 409. Endpoint `POST /api/orders/checkouts/{id}/cancel` retorna 202 quando ainda aguarda confirmação.
 - Webhooks que chegam antes da resposta PIX permanecem pendentes; `recoverPending(limit)` relê cobranças ligadas posteriormente e concilia sem armazenar payload pessoal. Migration V12 adiciona valor/tarifa minimizados à evidência para recuperar o histórico financeiro. O agendamento Quartz dessa rotina ainda falta.
+- Após T2, a expiração PIX é publicada fora da transação em mensagem JSON persistente com TTL até o prazo efetivo; publisher confirms e `mandatory` detectam falha/rota ausente. Exchanges e filas duráveis com DLX levam a mensagem à fila de processamento. Falha na publicação preserva PIX PENDING e replay não cria cobrança nova; Quartz ainda deve recuperar pelo banco.
 
 ## Em andamento
 
@@ -125,6 +126,11 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - RED da recuperação de webhook: `./mvnw test -q -Dtest=PaymentWebhookIngestionTest` falhou por rotina ainda sem implementação.
 - GREEN da recuperação: `./mvnw test -q -Dtest=PaymentWebhookIngestionTest,WebhookEventJpaTest` passou com migration V12 no PostgreSQL.
 - Suíte completa após recuperação: `./mvnw test -q` passou (exit 0), 337 testes, zero falhas e erros em 47 relatórios.
+- RED da publicação pós T2: `./mvnw test -q -Dtest=CheckoutPixServiceJpaTest` falhou porque o publisher não era chamado; teste adicional de falha de broker exigiu preservar o pagamento.
+- GREEN da publicação pós T2: o mesmo comando passou após publicar fora da transação e preservar o estado no erro.
+- RED do adapter RabbitMQ: `./mvnw test -q -Dtest=RabbitPaymentExpirationPublisherTest` falhou por publisher ainda sem implementação, com RabbitMQ Testcontainers real.
+- GREEN do adapter: o mesmo comando passou após publicação persistente, confirm e dead lettering. O teste passou a verificar `receivedDeliveryMode`, propriedade usada por mensagens recebidas do broker; não foi removida a verificação de persistência.
+- Suíte completa após publisher RabbitMQ: `./mvnw test -q` passou (exit 0), 339 testes, zero falhas e erros em 48 relatórios.
 
 ## Commits desta retomada
 
@@ -147,7 +153,8 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - `28a5073` `feat(orders): reconcile PIX settlement and stock lifecycle`.
 - `ab453ad` `feat(orders): ingest authenticated PIX webhooks and persist events`.
 - `afea43f` `feat(orders): request idempotent manual checkout cancellation`.
+- `f0f6dda` `feat(orders): recover early PIX webhooks with financial evidence`.
 
 ## Próximo incremento
 
-- Publicar expiração no RabbitMQ, consumir com acknowledgements e retry; executar Quartz periódico para recuperar publicações e webhooks pendentes. Depois provisionamento/saques e etiquetas.
+- Implementar consumidor da fila de expiração com ack manual e retry controlado; executar Quartz periódico para recuperar publicações e webhooks pendentes. Depois provisionamento/saques e etiquetas. A topologia RabbitMQ já está declarada, mas o consumidor ainda falta.

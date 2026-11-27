@@ -7,6 +7,7 @@ import br.com.ateliedigital.orders.enums.PaymentStatus;
 import br.com.ateliedigital.orders.integrations.PaymentGateway;
 import br.com.ateliedigital.orders.integrations.PaymentGatewayException;
 import br.com.ateliedigital.orders.products.InMemoryProductsAdapter;
+import br.com.ateliedigital.orders.messaging.PaymentExpirationPublisher;
 import br.com.ateliedigital.orders.repositories.CheckoutRepository;
 import br.com.ateliedigital.orders.repositories.PaymentRepository;
 import br.com.ateliedigital.orders.repositories.ShippingQuoteRepository;
@@ -43,7 +44,7 @@ class CheckoutPixServiceJpaTest extends PostgresIntegrationTest {
     private final Instant now = Instant.parse("2026-11-27T12:00:00Z");
 
     private record Fixture(CheckoutDraftServiceImpl drafts, CheckoutPixServiceImpl pix,
-                           PaymentGateway gateway, InMemoryProductsAdapter stock,
+                           PaymentGateway gateway, PaymentExpirationPublisher publisher, InMemoryProductsAdapter stock,
                            UUID customer, CheckoutRequest request) {}
 
     private Fixture fixture() {
@@ -63,10 +64,11 @@ class CheckoutPixServiceJpaTest extends PostgresIntegrationTest {
         var accounts = mock(StorePaymentAccounts.class);
         when(accounts.activeProviderId(store)).thenReturn("sacc_" + store);
         var gateway = mock(PaymentGateway.class);
+        var publisher = mock(PaymentExpirationPublisher.class);
         var tx = new TransactionTemplate(manager);
         var clock = Clock.fixed(now, ZoneOffset.UTC);
         return new Fixture(new CheckoutDraftServiceImpl(checkouts, quotes, catalog, accounts, stock, em, tx, clock, 80),
-                new CheckoutPixServiceImpl(checkouts, payments, em, gateway, stock, tx, clock), gateway,
+                new CheckoutPixServiceImpl(checkouts, payments, em, gateway, stock, tx, clock, publisher), gateway, publisher,
                 stock, customer, request);
     }
 
@@ -88,6 +90,7 @@ class CheckoutPixServiceJpaTest extends PostgresIntegrationTest {
         assertEquals("pix_123", jdbc.queryForObject("select provider_external_id from orders.payments where id=?",
                 String.class, draft.paymentId()));
         verify(f.gateway(), times(1)).create(any());
+        verify(f.publisher(), times(1)).publish(draft.paymentId(), draft.checkoutId(), now.plusSeconds(900));
     }
 
     @Test void definiteRejectionCancelsGraphAndReleasesStock() {
@@ -101,6 +104,20 @@ class CheckoutPixServiceJpaTest extends PostgresIntegrationTest {
                 String.class, draft.checkoutId()));
         assertEquals("CANCELLED", jdbc.queryForObject("select status from orders.orders where checkout_id=?",
                 String.class, draft.checkoutId()));
+    }
+
+    @Test void publisherFailureAfterPixCommitLeavesPaymentForDatabaseRecovery() {
+        var f = fixture();
+        var draft = f.drafts().create(f.customer(), "publisher-failed", f.request());
+        when(f.gateway().create(any())).thenReturn(new PaymentGateway.Pix("pix_publish_failed", 10_500,
+                "PENDING", now.plusSeconds(900), "PIX", null, null, true));
+        doThrow(new IllegalStateException("broker unavailable")).when(f.publisher())
+                .publish(draft.paymentId(), draft.checkoutId(), now.plusSeconds(900));
+        assertEquals(PaymentStatus.PENDING, f.pix().issue(draft).status());
+        assertEquals(PaymentStatus.PENDING, f.pix().issue(f.drafts().create(f.customer(), "publisher-failed", f.request())).status());
+        assertEquals("PENDING", jdbc.queryForObject("select status from orders.payments where id=?", String.class, draft.paymentId()));
+        verify(f.gateway(), times(1)).create(any());
+        verify(f.publisher(), times(1)).publish(draft.paymentId(), draft.checkoutId(), now.plusSeconds(900));
     }
 
     @Test void ambiguousFailureKeepsReservationAndNeverRetriesOnReplay() {

@@ -7,6 +7,7 @@ import br.com.ateliedigital.orders.enums.PaymentStatus;
 import br.com.ateliedigital.orders.integrations.PaymentGateway;
 import br.com.ateliedigital.orders.integrations.PaymentGatewayException;
 import br.com.ateliedigital.orders.products.StockReservations;
+import br.com.ateliedigital.orders.messaging.PaymentExpirationPublisher;
 import br.com.ateliedigital.orders.repositories.CheckoutRepository;
 import br.com.ateliedigital.orders.repositories.PaymentRepository;
 import jakarta.persistence.EntityManager;
@@ -14,6 +15,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Clock;
 
 public class CheckoutPixServiceImpl implements CheckoutPixService {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(CheckoutPixServiceImpl.class);
     private final CheckoutRepository checkouts;
     private final PaymentRepository payments;
     private final EntityManager em;
@@ -21,9 +23,11 @@ public class CheckoutPixServiceImpl implements CheckoutPixService {
     private final StockReservations stock;
     private final TransactionTemplate transactions;
     private final Clock clock;
+    private final PaymentExpirationPublisher expirationPublisher;
     public CheckoutPixServiceImpl(CheckoutRepository checkouts, PaymentRepository payments,
                                   EntityManager em, PaymentGateway gateway, StockReservations stock,
-                                  TransactionTemplate transactions, Clock clock) {
+                                  TransactionTemplate transactions, Clock clock,
+                                  PaymentExpirationPublisher expirationPublisher) {
         this.checkouts = checkouts;
         this.payments = payments;
         this.em = em;
@@ -31,6 +35,7 @@ public class CheckoutPixServiceImpl implements CheckoutPixService {
         this.stock = stock;
         this.transactions = transactions;
         this.clock = clock;
+        this.expirationPublisher = expirationPublisher;
     }
 
     @Override public Result issue(CheckoutDraftService.Result draft) {
@@ -55,13 +60,20 @@ public class CheckoutPixServiceImpl implements CheckoutPixService {
                     || pix.expiresAt().isAfter(clock.instant().plusSeconds(900))) {
                 return unknown(draft);
             }
-            return transactions.execute(tx -> {
+            var result = transactions.execute(tx -> {
                 var checkout = checkouts.lockById(draft.checkoutId()).orElseThrow();
                 var payment = payments.findById(draft.paymentId()).orElseThrow();
                 payment.recordCreated(pix.externalId(), pix.expiresAt(), pix.brCode());
                 checkout.paymentCreated();
                 return new Result(checkout.id(), payment.id(), payment.status(), payment.brCode());
             });
+            try {
+                expirationPublisher.publish(draft.paymentId(), draft.checkoutId(), pix.expiresAt());
+            } catch (RuntimeException publicationFailure) {
+                // Payment remains PENDING in the database; periodic reconciliation can recover it.
+                log.warn("PIX expiration publication failed for payment {}", draft.paymentId());
+            }
+            return result;
         } catch (PaymentGatewayException failure) {
             return failure.outcome() == PaymentGatewayException.Outcome.REJECTED
                     ? rejected(draft) : unknown(draft);

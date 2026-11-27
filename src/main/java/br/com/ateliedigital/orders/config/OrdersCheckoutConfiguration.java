@@ -7,6 +7,7 @@ import br.com.ateliedigital.orders.integrations.ShippingGateway;
 import br.com.ateliedigital.orders.integrations.abacatepay.AbacatePayPaymentGateway;
 import br.com.ateliedigital.orders.integrations.melhorenvio.MelhorEnvioShippingGateway;
 import br.com.ateliedigital.orders.products.StockReservations;
+import br.com.ateliedigital.orders.messaging.PaymentExpirationPublisher;
 import br.com.ateliedigital.orders.repositories.CheckoutRepository;
 import br.com.ateliedigital.orders.repositories.PaymentRepository;
 import br.com.ateliedigital.orders.repositories.ShippingQuoteRepository;
@@ -49,9 +50,10 @@ public class OrdersCheckoutConfiguration {
     @Bean
     CheckoutPixService checkoutPixService(CheckoutRepository checkouts, PaymentRepository payments,
                                           EntityManager em, PaymentGateway gateway, StockReservations stock,
-                                          PlatformTransactionManager manager) {
+                                          PlatformTransactionManager manager,
+                                          PaymentExpirationPublisher expirationPublisher) {
         return new CheckoutPixServiceImpl(checkouts, payments, em, gateway, stock,
-                new TransactionTemplate(manager), Clock.systemUTC());
+                new TransactionTemplate(manager), Clock.systemUTC(), expirationPublisher);
     }
 
     @Bean
