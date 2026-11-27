@@ -40,6 +40,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - Suíte completa após a proteção de ambiente e o teste de concorrência: `./mvnw test -q -Dspring.profiles.active=test`, 370 testes, zero falhas, zero erros e zero ignorados.
 - `RabbitPaymentExpirationConsumerIntegrationTest` usa RabbitMQ real via Testcontainers: confirmação remove a mensagem após ack, mensagem inválida recebe nack e chega à DLQ, e uma entrega sem ack é redeliverada após fechar o canal. O teste passou isoladamente; ainda faltam concorrência multi-instância e fluxo completo PostgreSQL + broker + HTTP.
 - Suíte completa após o teste de RabbitMQ real: `./mvnw test -q -Dspring.profiles.active=test`, 371 testes, zero falhas, zero erros e zero ignorados.
+- Revisão arquitetural final registrada em `docs/orders-implementation-review.md`: separação dos serviços e transações verificada; riscos abertos de paginação/backoff de reconciliação, timeouts HTTP configuráveis, ausência de fluxo integrado único e dependências de Products/Outbox/logística fiscal descritos sem declarar prontidão de produção.
 
 ## Em andamento
 
