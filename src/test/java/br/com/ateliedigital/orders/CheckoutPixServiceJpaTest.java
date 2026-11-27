@@ -14,6 +14,9 @@ import br.com.ateliedigital.orders.services.CheckoutCatalogServiceImpl;
 import br.com.ateliedigital.orders.services.CheckoutDraftServiceImpl;
 import br.com.ateliedigital.orders.services.CheckoutPixServiceImpl;
 import br.com.ateliedigital.orders.services.PaymentSettlementServiceImpl;
+import br.com.ateliedigital.orders.services.CheckoutCancellationServiceImpl;
+import br.com.ateliedigital.orders.enums.CheckoutStatus;
+import br.com.ateliedigital.exceptions.RuleConflit;
 import br.com.ateliedigital.support.PostgresIntegrationTest;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
@@ -133,6 +136,9 @@ class CheckoutPixServiceJpaTest extends PostgresIntegrationTest {
         assertTrue(jdbc.queryForObject("select reconciliation_required from orders.checkouts where id=?", Boolean.class, draft.checkoutId()));
         settlement.recordTrustedFee(draft.paymentId(), 10_500, 100);
         assertThrows(IllegalStateException.class, () -> settlement.recordTrustedFee(draft.paymentId(), 10_500, 80));
+        var cancellation = new CheckoutCancellationServiceImpl(checkouts, payments, settlement,
+                new TransactionTemplate(manager), Clock.fixed(now.plusSeconds(30), ZoneOffset.UTC));
+        assertThrows(RuleConflit.class, () -> cancellation.request(f.customer(), draft.checkoutId()));
     }
 
     @Test void onlyRemoteExpiryCancelsAndReleasesStock() {
@@ -156,5 +162,25 @@ class CheckoutPixServiceJpaTest extends PostgresIntegrationTest {
         assertEquals("CANCELLED", jdbc.queryForObject("select status from orders.checkouts where id=?", String.class, draft.checkoutId()));
         assertTrue(jdbc.queryForObject("select reconciliation_required from orders.checkouts where id=?", Boolean.class, draft.checkoutId()));
         assertEquals(5, f.stock().find(InMemoryProductsAdapter.PRODUCT_A, null).available());
+    }
+
+    @Test void manualCancellationWaitsForRemoteFinalityAndIsIdempotent() {
+        var f = fixture();
+        var draft = f.drafts().create(f.customer(), "manual-cancel", f.request());
+        when(f.gateway().create(any())).thenReturn(new PaymentGateway.Pix("pix_cancel", 10_500,
+                "PENDING", now.plusSeconds(900), "PIX", null, null, true));
+        f.pix().issue(draft);
+        when(f.gateway().get("pix_cancel")).thenReturn(new PaymentGateway.Observation("pix_cancel", "PENDING", now.plusSeconds(900)));
+        var settlement = new PaymentSettlementServiceImpl(checkouts, payments, em, f.gateway(), f.stock(),
+                new TransactionTemplate(manager), Clock.fixed(now.plusSeconds(20), ZoneOffset.UTC));
+        var cancellation = new CheckoutCancellationServiceImpl(checkouts, payments, settlement,
+                new TransactionTemplate(manager), Clock.fixed(now.plusSeconds(20), ZoneOffset.UTC));
+        assertEquals(CheckoutStatus.CANCEL_REQUESTED, cancellation.request(f.customer(), draft.checkoutId()));
+        assertEquals(4, f.stock().find(InMemoryProductsAdapter.PRODUCT_A, null).available());
+        when(f.gateway().get("pix_cancel")).thenReturn(new PaymentGateway.Observation("pix_cancel", "EXPIRED", now.plusSeconds(900)));
+        assertEquals(CheckoutStatus.CANCELLED, cancellation.request(f.customer(), draft.checkoutId()));
+        assertEquals(CheckoutStatus.CANCELLED, cancellation.request(f.customer(), draft.checkoutId()));
+        assertEquals(5, f.stock().find(InMemoryProductsAdapter.PRODUCT_A, null).available());
+        assertThrows(RuntimeException.class, () -> cancellation.request(UUID.randomUUID(), draft.checkoutId()));
     }
 }

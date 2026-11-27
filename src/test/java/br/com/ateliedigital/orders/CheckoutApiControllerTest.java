@@ -7,6 +7,8 @@ import br.com.ateliedigital.orders.dtos.CheckoutRequest;
 import br.com.ateliedigital.orders.enums.PaymentStatus;
 import br.com.ateliedigital.orders.services.CheckoutOperations;
 import br.com.ateliedigital.orders.services.ShippingQuoteService;
+import br.com.ateliedigital.orders.services.CheckoutCancellationService;
+import br.com.ateliedigital.orders.enums.CheckoutStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -30,7 +32,8 @@ class CheckoutApiControllerTest {
                 PaymentStatus.PENDING, "PIX", true);
         when(checkouts.create(customer, "key", request)).thenReturn(created);
         var quotes = mock(ShippingQuoteService.class);
-        var controller = new CheckoutApiController(accounts, checkouts, quotes);
+        var cancellation = mock(CheckoutCancellationService.class);
+        var controller = new CheckoutApiController(accounts, checkouts, quotes, cancellation);
         var result = controller.create(auth, "key", request);
         assertEquals(201, result.getStatusCode().value());
         assertEquals(created, result.getBody());
@@ -50,5 +53,8 @@ class CheckoutApiControllerTest {
                 "Carrier", 500, 4, java.time.Instant.now().plusSeconds(300));
         when(quotes.quote(customer, quoteRequest)).thenReturn(List.of(option));
         assertEquals(List.of(option), controller.quote(auth, quoteRequest));
+        when(cancellation.request(customer, created.checkoutId())).thenReturn(CheckoutStatus.CANCEL_REQUESTED);
+        assertEquals(202, controller.cancel(auth, created.checkoutId()).getStatusCode().value());
+        verify(cancellation).request(customer, created.checkoutId());
     }
 }

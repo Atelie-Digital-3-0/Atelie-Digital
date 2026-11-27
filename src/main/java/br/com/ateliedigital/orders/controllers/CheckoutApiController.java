@@ -4,6 +4,8 @@ import br.com.ateliedigital.accounts.service.AccountService;
 import br.com.ateliedigital.orders.dtos.CheckoutRequest;
 import br.com.ateliedigital.orders.services.CheckoutOperations;
 import br.com.ateliedigital.orders.services.ShippingQuoteService;
+import br.com.ateliedigital.orders.services.CheckoutCancellationService;
+import br.com.ateliedigital.orders.enums.CheckoutStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.HttpStatus;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -20,11 +22,14 @@ public class CheckoutApiController {
     private final AccountService accounts;
     private final CheckoutOperations checkouts;
     private final ShippingQuoteService quotes;
+    private final CheckoutCancellationService cancellation;
 
-    public CheckoutApiController(AccountService accounts, CheckoutOperations checkouts, ShippingQuoteService quotes) {
+    public CheckoutApiController(AccountService accounts, CheckoutOperations checkouts, ShippingQuoteService quotes,
+                                 CheckoutCancellationService cancellation) {
         this.accounts = accounts;
         this.checkouts = checkouts;
         this.quotes = quotes;
+        this.cancellation = cancellation;
     }
 
     @PostMapping
@@ -47,5 +52,13 @@ public class CheckoutApiController {
     public java.util.List<ShippingQuoteService.Option> quote(JwtAuthenticationToken authentication,
                                                                @RequestBody ShippingQuoteService.Request request) {
         return quotes.quote(accounts.getCurrent(authentication).getId(), request);
+    }
+
+    @PostMapping("/{checkoutId}/cancel")
+    public ResponseEntity<CheckoutStatus> cancel(JwtAuthenticationToken authentication,
+                                                  @PathVariable UUID checkoutId) {
+        var status = cancellation.request(accounts.getCurrent(authentication).getId(), checkoutId);
+        return ResponseEntity.status(status == CheckoutStatus.CANCEL_REQUESTED
+                ? HttpStatus.ACCEPTED : HttpStatus.OK).body(status);
     }
 }

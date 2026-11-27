@@ -99,4 +99,12 @@ public class OrdersCheckoutConfiguration {
         return new PaymentWebhookIngestionImpl(events, payments, settlement, mapper,
                 Clock.systemUTC(), secret, signingKey, development);
     }
+
+    @Bean
+    CheckoutCancellationService checkoutCancellationService(CheckoutRepository checkouts, PaymentRepository payments,
+                                                            PaymentSettlementService settlement,
+                                                            PlatformTransactionManager manager) {
+        return new CheckoutCancellationServiceImpl(checkouts, payments, settlement,
+                new TransactionTemplate(manager), Clock.systemUTC());
+    }
 }
