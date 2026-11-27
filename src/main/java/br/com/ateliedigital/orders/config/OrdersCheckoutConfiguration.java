@@ -79,4 +79,12 @@ public class OrdersCheckoutConfiguration {
                                               ShippingQuoteRepository quotes) {
         return new ShippingQuoteServiceImpl(destinations, origins, catalog, gateway, quotes, Clock.systemUTC());
     }
+
+    @Bean
+    PaymentSettlementService paymentSettlementService(CheckoutRepository checkouts, PaymentRepository payments,
+                                                      EntityManager em, PaymentGateway gateway,
+                                                      StockReservations stock, PlatformTransactionManager manager) {
+        return new PaymentSettlementServiceImpl(checkouts, payments, em, gateway, stock,
+                new TransactionTemplate(manager), Clock.systemUTC());
+    }
 }

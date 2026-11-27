@@ -40,6 +40,7 @@ public class Payment {
     public UUID correlationId() { return correlationId; }
     public long amount() { return amount; }
     public String brCode() { return brCode; }
+    public Long actualFee() { return actualFee; }
     public Checkout checkout() { return checkout; }
     public String providerExternalId() { return providerExternalId; }
     public Instant expiresAt() { return expiresAt; }
@@ -80,13 +81,18 @@ public class Payment {
     }
     /** Requires authenticated, correlated provider evidence; caller applies checkout/stock changes atomically. */
     public void confirm(long observedAmount, long fee, Instant at) {
-        if (observedAmount != amount || fee < 0 || at == null || at.isBefore(createdAt)) {
+        confirm(observedAmount, Long.valueOf(fee), at);
+    }
+    public void confirm(long observedAmount, Long fee, Instant at) {
+        if (observedAmount != amount || (fee != null && fee < 0) || at == null || at.isBefore(createdAt)) {
             throw new IllegalArgumentException("Payment evidence does not match attempt");
         }
-        if (actualFee != null && actualFee != fee) throw new IllegalStateException("Conflicting financial evidence");
+        if (actualFee != null && fee != null && !actualFee.equals(fee)) {
+            throw new IllegalStateException("Conflicting financial evidence");
+        }
         if (paidAt == null) paidAt = at;
         updatedAt = at.isAfter(updatedAt) ? at : updatedAt;
-        actualFee = fee;
+        if (fee != null) actualFee = fee;
         status = PaymentStatus.PAID;
         nextReconcileAt = null;
     }

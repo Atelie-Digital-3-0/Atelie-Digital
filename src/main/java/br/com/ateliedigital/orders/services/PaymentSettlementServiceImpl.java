@@ -1,0 +1,81 @@
+package br.com.ateliedigital.orders.services;
+
+import br.com.ateliedigital.orders.entities.Order;
+import br.com.ateliedigital.orders.entities.Shipment;
+import br.com.ateliedigital.orders.enums.CheckoutStatus;
+import br.com.ateliedigital.orders.enums.PaymentStatus;
+import br.com.ateliedigital.orders.integrations.PaymentGateway;
+import br.com.ateliedigital.orders.products.StockReservations;
+import br.com.ateliedigital.orders.repositories.CheckoutRepository;
+import br.com.ateliedigital.orders.repositories.PaymentRepository;
+import jakarta.persistence.EntityManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import java.time.Clock;
+import java.util.UUID;
+
+public class PaymentSettlementServiceImpl implements PaymentSettlementService {
+    private record Lookup(UUID checkoutId, String externalId, PaymentStatus status) {}
+    private final CheckoutRepository checkouts;
+    private final PaymentRepository payments;
+    private final EntityManager em;
+    private final PaymentGateway gateway;
+    private final StockReservations stock;
+    private final TransactionTemplate transactions;
+    private final Clock clock;
+    public PaymentSettlementServiceImpl(CheckoutRepository checkouts, PaymentRepository payments,
+                                        EntityManager em, PaymentGateway gateway,
+                                        StockReservations stock, TransactionTemplate transactions,
+                                        Clock clock) {
+        this.checkouts = checkouts;
+        this.payments = payments;
+        this.em = em;
+        this.gateway = gateway;
+        this.stock = stock;
+        this.transactions = transactions;
+        this.clock = clock;
+    }
+    @Override public PaymentStatus reconcile(UUID paymentId) {
+        if (paymentId == null) throw new IllegalArgumentException("Payment required");
+        var lookup = transactions.execute(tx -> {
+            var payment = payments.findById(paymentId).orElseThrow();
+            return new Lookup(payment.checkout().id(), payment.providerExternalId(), payment.status());
+        });
+        if (lookup.status() == PaymentStatus.PAID || lookup.externalId() == null) return lookup.status();
+        var observed = gateway.get(lookup.externalId()); // HTTP happens outside the database transaction.
+        if (!lookup.externalId().equals(observed.externalId())) {
+            throw new IllegalStateException("Provider payment identity changed");
+        }
+        return transactions.execute(tx -> {
+            var checkout = checkouts.lockById(lookup.checkoutId()).orElseThrow();
+            var current = payments.findById(paymentId).orElseThrow();
+            if (!observed.externalId().equals(current.providerExternalId())) {
+                throw new IllegalStateException("Provider observation no longer matches payment");
+            }
+            if (current.status() == PaymentStatus.PAID) return PaymentStatus.PAID;
+            if ("PAID".equals(observed.status())) {
+                current.confirm(current.amount(), (Long) null, clock.instant());
+                checkout.confirmPayment(clock.instant());
+                if (checkout.status() != CheckoutStatus.CANCELLED) {
+                    for (var order : orders(checkout.id())) order.markPaid();
+                    stock.confirm(checkout.id());
+                }
+            } else if (("EXPIRED".equals(observed.status()) || "CANCELLED".equals(observed.status()))
+                    && current.status() == PaymentStatus.PENDING) {
+                current.expireConfirmed();
+                for (var order : orders(checkout.id())) {
+                    order.cancel();
+                    for (var shipment : em.createQuery("select s from Shipment s where s.order.id=:id", Shipment.class)
+                            .setParameter("id", order.id()).getResultList()) shipment.cancel();
+                }
+                checkout.cancelDefinitively();
+                stock.release(checkout.id());
+            }
+            return current.status();
+        });
+    }
+
+    private java.util.List<Order> orders(UUID checkoutId) {
+        return em.createQuery("select o from Order o where o.checkout.id=:id", Order.class)
+                .setParameter("id", checkoutId).getResultList();
+    }
+}

@@ -13,6 +13,7 @@ import br.com.ateliedigital.orders.repositories.ShippingQuoteRepository;
 import br.com.ateliedigital.orders.services.CheckoutCatalogServiceImpl;
 import br.com.ateliedigital.orders.services.CheckoutDraftServiceImpl;
 import br.com.ateliedigital.orders.services.CheckoutPixServiceImpl;
+import br.com.ateliedigital.orders.services.PaymentSettlementServiceImpl;
 import br.com.ateliedigital.support.PostgresIntegrationTest;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
@@ -111,5 +112,44 @@ class CheckoutPixServiceJpaTest extends PostgresIntegrationTest {
         assertTrue(jdbc.queryForObject("select reconciliation_required from orders.checkouts where id=?",
                 Boolean.class, draft.checkoutId()));
         verify(f.gateway(), times(1)).create(any());
+    }
+
+    @Test void remotePaidConfirmsOrdersAndStockExactlyOnce() {
+        var f = fixture();
+        var draft = f.drafts().create(f.customer(), "settled", f.request());
+        when(f.gateway().create(any())).thenReturn(new PaymentGateway.Pix("pix_paid", 10_500,
+                "PENDING", now.plusSeconds(900), "PIX", null, null, true));
+        f.pix().issue(draft);
+        when(f.gateway().get("pix_paid")).thenReturn(new PaymentGateway.Observation("pix_paid", "PAID", now.plusSeconds(900)));
+        var settlement = new PaymentSettlementServiceImpl(checkouts, payments, em, f.gateway(), f.stock(),
+                new TransactionTemplate(manager), Clock.fixed(now.plusSeconds(20), ZoneOffset.UTC));
+        assertEquals(PaymentStatus.PAID, settlement.reconcile(draft.paymentId()));
+        assertEquals(PaymentStatus.PAID, settlement.reconcile(draft.paymentId()));
+        assertEquals(4, f.stock().find(InMemoryProductsAdapter.PRODUCT_A, null).available());
+        assertEquals("PAID", jdbc.queryForObject("select status from orders.checkouts where id=?", String.class, draft.checkoutId()));
+        assertEquals("PAID", jdbc.queryForObject("select status from orders.orders where checkout_id=?", String.class, draft.checkoutId()));
+    }
+
+    @Test void onlyRemoteExpiryCancelsAndReleasesStock() {
+        var f = fixture();
+        var draft = f.drafts().create(f.customer(), "expired", f.request());
+        when(f.gateway().create(any())).thenReturn(new PaymentGateway.Pix("pix_expired", 10_500,
+                "PENDING", now.plusSeconds(900), "PIX", null, null, true));
+        f.pix().issue(draft);
+        when(f.gateway().get("pix_expired")).thenReturn(new PaymentGateway.Observation("pix_expired", "PENDING", now.plusSeconds(900)));
+        var settlement = new PaymentSettlementServiceImpl(checkouts, payments, em, f.gateway(), f.stock(),
+                new TransactionTemplate(manager), Clock.fixed(now.plusSeconds(901), ZoneOffset.UTC));
+        assertEquals(PaymentStatus.PENDING, settlement.reconcile(draft.paymentId()));
+        assertEquals(4, f.stock().find(InMemoryProductsAdapter.PRODUCT_A, null).available());
+        when(f.gateway().get("pix_expired")).thenReturn(new PaymentGateway.Observation("pix_expired", "EXPIRED", now.plusSeconds(900)));
+        assertEquals(PaymentStatus.EXPIRED, settlement.reconcile(draft.paymentId()));
+        assertEquals(PaymentStatus.EXPIRED, settlement.reconcile(draft.paymentId()));
+        assertEquals(5, f.stock().find(InMemoryProductsAdapter.PRODUCT_A, null).available());
+        assertEquals("CANCELLED", jdbc.queryForObject("select status from orders.checkouts where id=?", String.class, draft.checkoutId()));
+        when(f.gateway().get("pix_expired")).thenReturn(new PaymentGateway.Observation("pix_expired", "PAID", now.plusSeconds(900)));
+        assertEquals(PaymentStatus.PAID, settlement.reconcile(draft.paymentId()));
+        assertEquals("CANCELLED", jdbc.queryForObject("select status from orders.checkouts where id=?", String.class, draft.checkoutId()));
+        assertTrue(jdbc.queryForObject("select reconciliation_required from orders.checkouts where id=?", Boolean.class, draft.checkoutId()));
+        assertEquals(5, f.stock().find(InMemoryProductsAdapter.PRODUCT_A, null).available());
     }
 }

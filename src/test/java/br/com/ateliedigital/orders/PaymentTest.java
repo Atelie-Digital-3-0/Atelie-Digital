@@ -65,4 +65,11 @@ class PaymentTest {
         assertEquals(PaymentStatus.FAILED, payment.status());
         assertNull(payment.providerExternalId());
     }
+    @Test void confirmedPaymentCanRetainUnknownProviderFeeWithoutInventingZero() {
+        var payment = payment();
+        payment.recordCreated("pix_1", now.plusSeconds(900), "code");
+        payment.confirm(11000, (Long) null, now.plusSeconds(20));
+        assertEquals(PaymentStatus.PAID, payment.status());
+        assertNull(payment.actualFee());
+    }
 }

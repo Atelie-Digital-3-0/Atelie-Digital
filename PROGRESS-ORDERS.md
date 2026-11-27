@@ -22,6 +22,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - `CheckoutOperations` liga T1/T2, verifica titularidade do endereço via contrato de accounts e consulta checkout/pagamento por cliente. `CheckoutApiController` expõe POST e GET autenticados, com 201/200/202 conforme criação/replay/estado incerto. Beans são habilitados somente com `atelie.orders.enabled=true` e exigem credenciais, tarifa PIX configurada e adapter real de products em produção.
 - Cotação de frete por loja usa os endereços cadastrados do cliente e da Store, consulta Melhor Envio fora de transação longa, persiste opções vinculadas ao hash de composição e devolve IDs para seleção no checkout. `POST /api/orders/checkouts/quotes` exige cliente autenticado. O hash da composição funciona antes de haver seleção de frete.
 - Consulta PIX corrigida conforme a documentação oficial: `GET /transparents/check?id=...` devolve ID, status e validade, em contrato `PaymentGateway.Observation` distinto da resposta completa de criação.
+- `PaymentSettlementService` consulta o estado remoto fora da transação, depois bloqueia Checkout e reconcilia Payment, Orders e reserva. `PAID` confirma uma vez; `EXPIRED` remoto cancela e libera; `PENDING` mesmo após prazo local mantém reserva. Pagamento tardio após cancelamento preserva o fato financeiro e sinaliza reconciliação manual, sem reativar estoque/pedidos. Tarifa efetiva ausente permanece nula.
 
 ## Em andamento
 
@@ -104,6 +105,10 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - Suíte completa após cotação: `./mvnw test -q` passou (exit 0), 327 testes, zero falhas e erros em 44 relatórios.
 - RED da consulta PIX: `./mvnw test -q -Dtest=AbacatePayGatewayTest` falhou porque o adapter chamava `/transparents/get` e esperava campos ausentes na resposta oficial de `/transparents/check`.
 - GREEN da consulta PIX: o mesmo comando passou após corrigir a rota e separar o DTO de observação.
+- RED da tarifa ausente: `./mvnw test -q -Dtest=PaymentTest` falhou com NPE ao confirmar sem tarifa efetiva (após assinatura mínima de leitura); GREEN após aceitar tarifa nula sem substituir valor conhecido.
+- RED da conciliação: `./mvnw test -q -Dtest=CheckoutPixServiceJpaTest` falhou por serviço ainda sem implementação. Primeira execução após implementar revelou acesso a proxy JPA destacado; corrigido com snapshot de IDs em T1 de leitura.
+- GREEN da conciliação: `./mvnw test -q -Dtest=CheckoutPixServiceJpaTest,PaymentTest` passou, incluindo pagamento tardio como proteção de regressão.
+- Suíte completa após conciliação: `./mvnw test -q` passou (exit 0), 330 testes, zero falhas e erros em 44 relatórios.
 
 ## Commits desta retomada
 
@@ -122,7 +127,8 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - `d87cea4` `feat(orders): create PIX outside checkout transaction`.
 - `e1898c4` `feat(orders): expose authenticated checkout creation and payment query`.
 - `eb0c028` `feat(orders): persist multi-store shipping quotes for checkout`.
+- `0e1edcb` `fix(orders): query PIX using documented status endpoint`.
 
 ## Próximo incremento
 
-- Implementar confirmação de pagamento e reservas de estoque por evidência autenticada/reconciliada; depois webhooks, cancelamento e expiração. Testar entrada HTTP integrada com provedores locais. Publicação e reconciliação seguem pendentes.
+- Implementar ingestão de webhook autenticado e deduplicado, conectando-o à conciliação existente. Depois cancelamento manual, publicação/consumo RabbitMQ e Quartz. Testar entrada HTTP integrada com provedores locais.
