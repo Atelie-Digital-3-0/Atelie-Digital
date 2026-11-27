@@ -14,6 +14,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - `ShippingGateway` e `MelhorEnvioShippingGateway` cotam produtos por origem/destino, convertem unidades e usam `custom_price`, com snapshot do retorno da transportadora.
 - `SubAccountGateway` e adapter HTTP AbacatePay v2 para criar e consultar subcontas. As respostas são validadas por ambiente, documento, ID externo e saldos.
 - Entidade `SubAccount` e migration V9 com vínculo único por Store, correlação única, ID remoto único e estado local de provisionamento.
+- `StorePaymentAccounts` expõe somente o ID remoto de subcontas ACTIVE e impede split para lojas sem subconta válida.
 
 ## Em andamento
 
@@ -64,6 +65,8 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - GREEN das subcontas: o mesmo comando passou com criação, consulta e validação locais.
 - RED da persistência: `./mvnw test -q -Dtest=SubAccountJpaTest` falhou porque SubAccount ainda não era entidade JPA.
 - GREEN da persistência: o mesmo comando passou com a migration V9 e unicidade validada no PostgreSQL.
+- RED da elegibilidade: `./mvnw test -q -Dtest=StorePaymentAccountsTest` falhou em 2 cenários pela ausência da regra.
+- GREEN da elegibilidade: `./mvnw test -q -Dtest=StorePaymentAccountsTest,SubAccountJpaTest` passou.
 - Suíte completa após a migration V9: `./mvnw test -q` passou (exit 0), com 314 testes, zero falhas e zero erros.
 - Suíte completa após a cotação HTTP: `./mvnw test -q` passou (exit 0), com 310 testes, zero falhas e zero erros.
 - Um teste adicional de proteção para resposta PIX tardia após falha definitiva já passava com a implementação existente. Foi mantido como regressão, sem alegar RED.
