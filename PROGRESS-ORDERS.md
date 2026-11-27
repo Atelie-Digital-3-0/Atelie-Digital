@@ -29,6 +29,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - Após T2, a expiração PIX é publicada fora da transação em mensagem JSON persistente com TTL até o prazo efetivo; publisher confirms e `mandatory` detectam falha/rota ausente. Exchanges e filas duráveis com DLX levam a mensagem à fila de processamento. Falha na publicação preserva PIX PENDING e replay não cria cobrança nova; Quartz ainda deve recuperar pelo banco.
 - Consumidor RabbitMQ usa ack manual após conciliação bem-sucedida ou republicação confirmada. Entrega prematura é adiada até o prazo original; PENDING tem retries controlados de 30s, 2min e 5min; tentativas esgotadas e mensagens inválidas vão para DLQ sem requeue infinito. Conciliação e locks no banco tornam entregas duplicadas idempotentes.
 - Quartz executa a cada 60 segundos uma varredura limitada de pagamentos vencidos ou de criação incerta e recupera webhooks pendentes. O estado remoto é consultado fora da transação; a liquidação bloqueia Checkout no PostgreSQL. Isso recupera pagamentos cujo evento de expiração não foi publicado, sem agendar a mesma expiração no Quartz.
+- `SubAccountService` verifica a titularidade da Store pelo contrato `StoreOwnership`, usa nome/CPF da Account autenticada, grava REQUESTED antes do HTTP, vincula a resposta validada e não repete criação em replays ou resultado incerto. POST/GET autenticados em `/api/accounts/stores/{storeId}/subaccount`; beans habilitados apenas por `atelie.accounts.subaccounts.enabled=true` e credenciais próprias. Um resultado remoto incerto fica UNKNOWN para análise; ainda falta reconciliação com listagem por `externalId`.
 
 ## Em andamento
 
@@ -36,7 +37,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 
 ## Pendente
 
-- Serviço de provisionamento autorizado e reconciliação de subcontas, além dos saques no módulo accounts.
+- Reconciliação de provisionamento incerto de subcontas e saques no módulo accounts.
 - Integração definitiva com products e reserva transacional persistente, sob responsabilidade do módulo products.
 - Contratação de etiquetas e rastreamento no Melhor Envio.
 - Fluxo HTTP integrado com provedores simulados, teste de ack/nack no RabbitMQ real e segurança das rotas adicionais.
@@ -134,6 +135,9 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - RED do sweep Quartz: `./mvnw test -q -Dtest=PaymentReconciliationSweepTest` falhou por implementação ainda ausente; GREEN após consultar os candidatos e recuperar webhooks independentemente.
 - RED do job Quartz: `./mvnw test -q -Dtest=PaymentReconciliationJobTest` falhou por `UnsupportedOperationException` do job. A primeira execução após implementar revelou fixture incompleta de `JobExecutionContext`; a fixture foi corrigida. GREEN: `./mvnw test -q -Dtest=PaymentReconciliationJobTest,PaymentReconciliationSweepTest,CheckoutPixServiceJpaTest` passou (exit 0).
 - Suíte completa após Quartz: `./mvnw test -q` passou (exit 0), 345 testes, zero falhas e erros em 51 relatórios.
+- RED do provisionamento: `./mvnw test -q -Dtest=SubAccountServiceTest` falhou nos três testes por serviço ainda não implementado. Primeira execução após implementar expôs fixture que não executava `executeWithoutResult`; corrigida. GREEN: mesmo comando passou com criação, replay, negação de titularidade e proteção contra timeout remoto.
+- RED dos endpoints de subconta: `./mvnw test -q -Dtest=SubAccountControllerTest` falhou por controller ainda não implementado; GREEN: `./mvnw test -q -Dtest=SubAccountControllerTest,SubAccountServiceTest` passou.
+- Suíte completa após provisionamento: `./mvnw test -q` passou (exit 0), 350 testes, zero falhas e erros em 53 relatórios.
 
 ## Commits desta retomada
 
@@ -159,7 +163,8 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - `f0f6dda` `feat(orders): recover early PIX webhooks with financial evidence`.
 - `a6f2a2e` `feat(orders): publish durable PIX expiration messages`.
 - `d15524b` `feat(orders): consume PIX expiration with controlled retries`.
+- `fbacdc4` `feat(orders): reconcile payments and webhooks periodically`.
 
 ## Próximo incremento
 
-- Concluir provisionamento/saques, etiquetas e rastreamento. Validar consumo RabbitMQ real com ack/nack em Testcontainers e fluxo HTTP integrado.
+- Concluir reconciliação de subcontas incertas, saques, etiquetas e rastreamento. Validar consumo RabbitMQ real com ack/nack em Testcontainers e fluxo HTTP integrado.

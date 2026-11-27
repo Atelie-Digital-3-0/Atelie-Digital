@@ -59,4 +59,7 @@ public class SubAccount {
         this.providerExternalId = providerExternalId;
         status = Status.ACTIVE;
     }
+    public void markUnknown() {
+        if (status == Status.REQUESTED) status = Status.UNKNOWN;
+    }
 }
