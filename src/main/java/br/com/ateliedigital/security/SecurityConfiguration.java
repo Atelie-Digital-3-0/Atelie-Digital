@@ -40,6 +40,7 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, "/api/home/**", "/api/products/**", "/api/stores/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/accounts").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/orders/webhooks/abacatepay").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/accounts/webhooks/abacatepay/withdrawals").permitAll()
                         .requestMatchers("/api/audit/**", "/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer

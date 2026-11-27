@@ -7,6 +7,7 @@ import br.com.ateliedigital.accounts.integration.abacatepay.WithdrawalGateway;
 import br.com.ateliedigital.accounts.repository.AccountRepository;
 import br.com.ateliedigital.accounts.repository.SubAccountRepository;
 import br.com.ateliedigital.accounts.repository.WithdrawalRepository;
+import br.com.ateliedigital.accounts.repository.WithdrawalEventRepository;
 import br.com.ateliedigital.store.service.StoreOwnership;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -63,6 +64,27 @@ public class SubAccountConfiguration {
     @Bean Trigger subAccountReconciliationTrigger(JobDetail subAccountReconciliationJobDetail) {
         return TriggerBuilder.newTrigger().forJob(subAccountReconciliationJobDetail)
                 .withIdentity("accounts-subaccount-reconciliation-trigger")
+                .withSchedule(SimpleScheduleBuilder.simpleSchedule().withIntervalInSeconds(60).repeatForever())
+                .build();
+    }
+    @Bean WithdrawalWebhookIngestion withdrawalWebhookIngestion(WithdrawalRepository withdrawals,
+            WithdrawalEventRepository events, PlatformTransactionManager manager,
+            tools.jackson.databind.ObjectMapper mapper,
+            @Value("${atelie.accounts.abacatepay.webhook-secret}") String secret,
+            @Value("${atelie.accounts.abacatepay.webhook-signing-key}") String signingKey,
+            @Value("${atelie.accounts.abacatepay.development:false}") boolean development) {
+        return new WithdrawalWebhookIngestionImpl(withdrawals, events, new TransactionTemplate(manager),
+                mapper, secret, signingKey, development);
+    }
+    @Bean JobDetail withdrawalEventReconciliationJobDetail(WithdrawalWebhookIngestion ingestion) {
+        var detail = JobBuilder.newJob(WithdrawalEventReconciliationJob.class)
+                .withIdentity("accounts-withdrawal-event-recovery").storeDurably().build();
+        detail.getJobDataMap().put("ingestion", ingestion);
+        return detail;
+    }
+    @Bean Trigger withdrawalEventReconciliationTrigger(JobDetail withdrawalEventReconciliationJobDetail) {
+        return TriggerBuilder.newTrigger().forJob(withdrawalEventReconciliationJobDetail)
+                .withIdentity("accounts-withdrawal-event-recovery-trigger")
                 .withSchedule(SimpleScheduleBuilder.simpleSchedule().withIntervalInSeconds(60).repeatForever())
                 .build();
     }

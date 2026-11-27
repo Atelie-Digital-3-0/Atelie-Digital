@@ -23,6 +23,8 @@ class WithdrawalJpaTest extends PostgresIntegrationTest {
         var first = new Withdrawal(account.id(), "wd-" + UUID.randomUUID(), 700, Instant.now());
         var second = new Withdrawal(account.id(), "wd-" + UUID.randomUUID(), 500, Instant.now());
         em.persist(first); em.persist(second); em.flush();
+        assertEquals(2, withdrawals.findBySubAccountIdOrderByCreatedAtDesc(account.id(),
+                org.springframework.data.domain.PageRequest.of(0, 20)).getTotalElements());
         assertEquals(1200, withdrawals.reservedAmount(account.id()));
         first.apply("tran_" + UUID.randomUUID(), 80, "COMPLETE");
         em.flush(); em.clear();

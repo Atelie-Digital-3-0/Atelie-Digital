@@ -12,7 +12,8 @@ import br.com.ateliedigital.exceptions.RuleConflit;
 import br.com.ateliedigital.store.service.StoreOwnership;
 import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Clock;
-import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import java.util.UUID;
 
 /** Reserves locally under a database lock, then performs the financial POST after commit. */
@@ -43,7 +44,8 @@ public class WithdrawalServiceImpl implements WithdrawalService {
         ownership.requireOwner(storeId, ownerId);
         if (key == null || key.isBlank() || key.length() > 100 || amount < 100)
             throw new IllegalArgumentException("Invalid withdrawal key or amount");
-        var local = withdrawals.findByExternalId(key).orElse(null);
+        String externalId = correlation(storeId, key);
+        var local = withdrawals.findByExternalId(externalId).orElse(null);
         if (local != null) return replay(storeId, local, amount);
         var owner = owners.findByKeycloakId(ownerId).orElseThrow(() -> new ResourceNotFoundException("Account not found"));
         String taxId = owner.getCpf();
@@ -57,31 +59,36 @@ public class WithdrawalServiceImpl implements WithdrawalService {
         }
         var draft = transactions.execute(tx -> {
             var locked = accounts.lockByStoreId(storeId).orElseThrow(() -> new ResourceNotFoundException("Subaccount not found"));
-            var duplicate = withdrawals.findByExternalId(key).orElse(null);
+            var duplicate = withdrawals.findByExternalId(externalId).orElse(null);
             if (duplicate != null) return new Draft(duplicate, false);
             if (locked.status() != SubAccount.Status.ACTIVE || !locked.id().equals(account.id()))
                 throw new RuleConflit("Subaccount changed");
             long reserved = withdrawals.reservedAmount(locked.id());
             if (amount > remote.availableBalance() || reserved > remote.availableBalance() - amount)
                 throw new RuleConflit("Insufficient available balance");
-            return new Draft(withdrawals.saveAndFlush(new Withdrawal(locked.id(), key, amount, clock.instant())), true);
+            return new Draft(withdrawals.saveAndFlush(new Withdrawal(locked.id(), externalId, amount, clock.instant())), true);
         });
         if (!draft.created()) return replay(storeId, draft.withdrawal(), amount);
         try {
-            var result = gateway.withdraw(new WithdrawalGateway.Request(account.providerExternalId(), amount, key));
-            transactions.executeWithoutResult(tx -> withdrawals.findByExternalId(key).orElseThrow()
+            var result = gateway.withdraw(new WithdrawalGateway.Request(account.providerExternalId(), amount, externalId));
+            if (!account.providerExternalId().equals(result.subAccountId()) || !externalId.equals(result.externalId())
+                    || result.amount() != amount || result.netAmount() != amount - result.fee())
+                throw new IllegalStateException("Withdrawal result mismatch");
+            transactions.executeWithoutResult(tx -> withdrawals.findByExternalId(externalId).orElseThrow()
                     .apply(result.providerId(), result.fee(), result.status()));
         } catch (RuntimeException uncertain) {
             // A transport failure can occur after the provider executed the Pix. Never submit again automatically.
-            transactions.executeWithoutResult(tx -> withdrawals.findByExternalId(key).orElseThrow().markUnknown());
+            transactions.executeWithoutResult(tx -> withdrawals.findByExternalId(externalId).orElseThrow().markUnknown());
         }
-        return view(withdrawals.findByExternalId(key).orElseThrow());
+        return view(withdrawals.findByExternalId(externalId).orElseThrow());
     }
 
-    @Override public List<View> list(UUID storeId, UUID ownerId) {
+    @Override public Page<View> list(UUID storeId, UUID ownerId, Pageable pageable) {
         ownership.requireOwner(storeId, ownerId);
+        if (pageable == null || pageable.getPageSize() < 1 || pageable.getPageSize() > 100)
+            throw new IllegalArgumentException("Invalid page size");
         var account = accounts.findByStoreId(storeId).orElseThrow(() -> new ResourceNotFoundException("Subaccount not found"));
-        return withdrawals.findBySubAccountIdOrderByCreatedAtDesc(account.id()).stream().map(WithdrawalServiceImpl::view).toList();
+        return withdrawals.findBySubAccountIdOrderByCreatedAtDesc(account.id(), pageable).map(WithdrawalServiceImpl::view);
     }
     private View replay(UUID storeId, Withdrawal withdrawal, long amount) {
         var account = accounts.findByStoreId(storeId).orElseThrow(() -> new ResourceNotFoundException("Subaccount not found"));
@@ -92,6 +99,15 @@ public class WithdrawalServiceImpl implements WithdrawalService {
     private static View view(Withdrawal withdrawal) {
         return new View(withdrawal.id(), withdrawal.amount(), withdrawal.fee(), withdrawal.netAmount(),
                 withdrawal.status(), withdrawal.createdAt());
+    }
+    private static String correlation(UUID storeId, String key) {
+        try {
+            byte[] input = (storeId + ":" + key).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            return "wd_" + java.util.HexFormat.of().formatHex(
+                    java.security.MessageDigest.getInstance("SHA-256").digest(input));
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("SHA-256 unavailable", impossible);
+        }
     }
     private record Draft(Withdrawal withdrawal, boolean created) {}
 }

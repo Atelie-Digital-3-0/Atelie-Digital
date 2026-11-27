@@ -33,6 +33,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - Saques de subconta: contrato oficial `POST /v2/sub-accounts/withdraw`, mínimo 100 centavos, destino fixo no CPF/CNPJ da subconta, `platformFee` descontada do valor e `externalId` idempotente para mesmo valor. Gateway HTTP valida ID, correlação, ambiente, valor e tarifa. Migration V13 e entidade Withdrawal persistem valor bruto, tarifa, líquido e estados. Serviço autentica proprietário, confere documento e saldo remoto, reserva solicitações pendentes sob lock de subconta e emite POST após commit. Replay local e timeout não geram novo saque. POST/GET autenticados em `/api/accounts/stores/{storeId}/withdrawals`. A listagem de saques da conta central exclui saques de subcontas; UNKNOWN continua reservado para revisão, sem repetição automática.
 - Reconciliação de subcontas UNKNOWN usa `GET /v2/sub-accounts/list?externalId=...`, paginação e validação de correlação, CPF, ambiente e ID remoto antes de ativar sob lock. Job Quartz separado no módulo accounts executa varredura limitada a cada 60 segundos.
 - Leitura de pedidos em `GET /api/orders` e `GET /api/orders/{id}` usa consultas filtradas no banco pelo cliente autenticado ou pela Store do vendedor; DTO omite comissão, dados de outras lojas e dados pessoais. Página limitada a 100 registros. `OrderReadServiceTest` teve RED por serviço ausente e GREEN após implementação; `OrderGraphJpaTest` validou filtros em PostgreSQL real.
+- Saques de subcontas agora recebem `transfer.completed` e `transfer.failed` no endpoint `/api/accounts/webhooks/abacatepay/withdrawals`, com secret e HMAC sobre bytes brutos, deduplicação por ID, ambiente, método PIX, valor e correlação. V14 guarda evidência financeira mínima, e um job Quartz recupera eventos ainda não processados. O `externalId` remoto é derivado por SHA-256 de Store e Idempotency-Key; a mesma chave pode ser usada em lojas distintas sem colisão. Histórico de saques é paginado. RED/GREEN de `WithdrawalWebhookTest`; `WithdrawalEventJpaTest` e `WithdrawalEndpointSecurityTest` passaram. Suíte completa com perfil `test`: 366 testes, zero falhas e erros.
 
 ## Em andamento
 
@@ -40,7 +41,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 
 ## Pendente
 
-- Reconciliação automática de saques incertos ainda depende de mecanismo de consulta de saques de subcontas; os endpoints de saques da conta central documentadamente os excluem. Webhooks `transfer.completed`/`transfer.failed` são mecanismo documentado, mas ingestão autenticada ainda falta.
+- UNKNOWN sem webhook permanece reservado para análise operacional. Os endpoints de consulta de saques da conta central documentadamente excluem subcontas; nenhuma repetição automática do POST foi adicionada.
 - Integração definitiva com products e reserva transacional persistente, sob responsabilidade do módulo products.
 - Contratação de etiquetas e rastreamento no Melhor Envio.
 - Fluxo HTTP integrado com provedores simulados, teste de ack/nack no RabbitMQ real e segurança das rotas adicionais.

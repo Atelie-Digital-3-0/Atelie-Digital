@@ -30,7 +30,7 @@ class WithdrawalServiceTest {
     private final TransactionTemplate transactions = mock(TransactionTemplate.class);
     private final WithdrawalServiceImpl service = new WithdrawalServiceImpl(ownership, owners, accounts, withdrawals,
             subaccounts, gateway, transactions, Clock.fixed(Instant.parse("2026-11-27T12:00:00Z"), ZoneOffset.UTC));
-    private final AtomicReference<Withdrawal> saved = new AtomicReference<>();
+    private final java.util.Map<String, Withdrawal> saved = new java.util.concurrent.ConcurrentHashMap<>();
 
     WithdrawalServiceTest() {
         when(transactions.execute(any())).thenAnswer(call -> ((TransactionCallback<?>) call.getArgument(0))
@@ -47,16 +47,27 @@ class WithdrawalServiceTest {
         when(accounts.lockByStoreId(store)).thenReturn(Optional.of(account));
         when(subaccounts.get("sacc_123")).thenReturn(new SubAccountGateway.SubAccount("sacc_123", "11144477735",
                 store.toString(), 1000, 0, true));
-        when(withdrawals.findByExternalId("wd-1")).thenAnswer(call -> Optional.ofNullable(saved.get()));
-        when(withdrawals.saveAndFlush(any())).thenAnswer(call -> { saved.set(call.getArgument(0)); return saved.get(); });
+        when(withdrawals.findByExternalId(anyString())).thenAnswer(call -> Optional.ofNullable(saved.get(call.getArgument(0))));
+        when(withdrawals.saveAndFlush(any())).thenAnswer(call -> {
+            Withdrawal withdrawal = call.getArgument(0);
+            saved.put(withdrawal.externalId(), withdrawal);
+            return withdrawal;
+        });
     }
 
     @Test void oneRequestAndReplayProduceOneFinancialPost() {
-        when(gateway.withdraw(any())).thenReturn(new WithdrawalGateway.Result("tran_123", "sacc_123", "wd-1",
-                700, 80, 620, "COMPLETE", true));
+        when(gateway.withdraw(any())).thenAnswer(call -> {
+            var request = call.getArgument(0, WithdrawalGateway.Request.class);
+            return new WithdrawalGateway.Result("tran_123", "sacc_123", request.externalId(),
+                    700, 80, 620, "COMPLETE", true);
+        });
         assertEquals(Withdrawal.Status.COMPLETED, service.request(store, ownerId, "wd-1", 700).status());
         assertEquals(Withdrawal.Status.COMPLETED, service.request(store, ownerId, "wd-1", 700).status());
-        verify(gateway, times(1)).withdraw(new WithdrawalGateway.Request("sacc_123", 700, "wd-1"));
+        var request = org.mockito.ArgumentCaptor.forClass(WithdrawalGateway.Request.class);
+        verify(gateway, times(1)).withdraw(request.capture());
+        assertEquals("sacc_123", request.getValue().subAccountId());
+        assertEquals(700, request.getValue().amount());
+        assertTrue(request.getValue().externalId().startsWith("wd_"));
         assertThrows(RuntimeException.class, () -> service.request(store, ownerId, "wd-1", 800));
         verify(ownership, times(3)).requireOwner(store, ownerId);
     }
@@ -72,5 +83,27 @@ class WithdrawalServiceTest {
         when(withdrawals.reservedAmount(accountId)).thenReturn(500L);
         assertThrows(RuntimeException.class, () -> service.request(store, ownerId, "wd-1", 700));
         verifyNoInteractions(gateway);
+    }
+
+    @Test void identicalClientKeyOnDifferentStoresGetsDifferentRemoteCorrelation() {
+        var secondStore = UUID.randomUUID(); var secondAccountId = UUID.randomUUID();
+        var second = mock(SubAccount.class);
+        when(second.id()).thenReturn(secondAccountId);
+        when(second.status()).thenReturn(SubAccount.Status.ACTIVE);
+        when(second.providerExternalId()).thenReturn("sacc_456");
+        when(accounts.findByStoreId(secondStore)).thenReturn(Optional.of(second));
+        when(accounts.lockByStoreId(secondStore)).thenReturn(Optional.of(second));
+        when(subaccounts.get("sacc_456")).thenReturn(new SubAccountGateway.SubAccount("sacc_456", "11144477735",
+                secondStore.toString(), 1000, 0, true));
+        when(gateway.withdraw(any())).thenAnswer(call -> {
+            var request = call.getArgument(0, WithdrawalGateway.Request.class);
+            return new WithdrawalGateway.Result("tran_" + request.subAccountId(), request.subAccountId(),
+                    request.externalId(), request.amount(), 80, request.amount() - 80, "COMPLETE", true);
+        });
+        service.request(store, ownerId, "shared-key", 700);
+        service.request(secondStore, ownerId, "shared-key", 700);
+        var requests = org.mockito.ArgumentCaptor.forClass(WithdrawalGateway.Request.class);
+        verify(gateway, times(2)).withdraw(requests.capture());
+        assertNotEquals(requests.getAllValues().get(0).externalId(), requests.getAllValues().get(1).externalId());
     }
 }

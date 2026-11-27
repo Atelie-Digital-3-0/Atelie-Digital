@@ -10,8 +10,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.*;
-import java.util.List;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import io.swagger.v3.oas.annotations.Operation;
 
 @RestController
 @RequestMapping("/api/accounts/stores/{storeId}/withdrawals")
@@ -22,6 +25,7 @@ public class WithdrawalController {
     public WithdrawalController(WithdrawalService service) { this.service = service; }
     public record Request(@Min(100) long amount) {}
     @PostMapping
+    @Operation(summary = "Solicitar saque da subconta própria com chave de idempotência")
     public ResponseEntity<WithdrawalService.View> request(@PathVariable UUID storeId,
             @RequestHeader("Idempotency-Key") String key, @Valid @RequestBody Request body,
             JwtAuthenticationToken authentication) {
@@ -32,7 +36,9 @@ public class WithdrawalController {
                 ? HttpStatus.ACCEPTED : HttpStatus.OK).body(result);
     }
     @GetMapping
-    public List<WithdrawalService.View> list(@PathVariable UUID storeId, JwtAuthenticationToken authentication) {
-        return service.list(storeId, AccountService.keycloakId(authentication));
+    @Operation(summary = "Consultar histórico de saques da subconta própria")
+    public Page<WithdrawalService.View> list(@PathVariable UUID storeId, JwtAuthenticationToken authentication,
+                                              @PageableDefault(size = 20) Pageable pageable) {
+        return service.list(storeId, AccountService.keycloakId(authentication), pageable);
     }
 }
