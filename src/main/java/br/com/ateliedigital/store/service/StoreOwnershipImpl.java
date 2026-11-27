@@ -22,4 +22,8 @@ public class StoreOwnershipImpl implements StoreOwnership {
                 .orElseThrow(() -> new ResourceNotFoundException("Store not found"));
         return UUID.fromString(store.getArtisanId());
     }
+    @Override public UUID ownedStoreId(UUID ownerId) {
+        return stores.findByArtisanIdAndDeletedAtIsNull(ownerId.toString())
+                .orElseThrow(() -> new ResourceNotFoundException("Store not found")).getId();
+    }
 }

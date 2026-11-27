@@ -23,6 +23,10 @@ public class Order {
     private Instant updatedAt;
     protected Order() {}
     public UUID id() { return id; }
+    public UUID storeId() { return storeId; }
+    public long productsAmount() { return productsAmount; }
+    public long shippingAmount() { return shippingAmount; }
+    public long totalAmount() { return totalAmount; }
     public OrderStatus status() { return status; }
     public void markPaid() { transition(OrderStatus.PENDING, OrderStatus.PAID); }
     public void markProcessing() { transition(OrderStatus.PAID, OrderStatus.PROCESSING); }

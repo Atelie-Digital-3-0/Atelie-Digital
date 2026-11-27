@@ -51,6 +51,14 @@ class OrderGraphJpaTest extends PostgresIntegrationTest {
         assertEquals(2L, em.createQuery("select count(s) from Shipment s where s.order.checkout.id=:id",Long.class)
                 .setParameter("id",checkout.id()).getSingleResult());
         assertEquals(2, orders.findByCheckoutId(checkout.id()).size());
+        assertEquals(2, orders.findByCheckoutCustomerId(checkout.customerId(),
+                org.springframework.data.domain.PageRequest.of(0, 20)).getTotalElements());
+        assertEquals(0, orders.findByCheckoutCustomerId(UUID.randomUUID(),
+                org.springframework.data.domain.PageRequest.of(0, 20)).getTotalElements());
+        var one = orders.findByCheckoutId(checkout.id()).getFirst();
+        assertTrue(orders.findByIdAndStoreId(one.id(), one.storeId()).isPresent());
+        assertTrue(orders.findByIdAndStoreId(one.id(), UUID.randomUUID()).isEmpty());
+        assertTrue(orders.findByIdAndCheckoutCustomerId(one.id(), UUID.randomUUID()).isEmpty());
         assertEquals(1, payments.findByCheckoutId(checkout.id()).size());
         assertEquals(2, shipments.findByOrderCheckoutId(checkout.id()).size());
         assertEquals(List.of("Product snapshot","Product snapshot"),em.createQuery(

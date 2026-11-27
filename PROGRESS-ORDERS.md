@@ -32,6 +32,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - `SubAccountService` verifica a titularidade da Store pelo contrato `StoreOwnership`, usa nome/CPF da Account autenticada, grava REQUESTED antes do HTTP, vincula a resposta validada e não repete criação em replays ou resultado incerto. POST/GET autenticados em `/api/accounts/stores/{storeId}/subaccount`; beans habilitados apenas por `atelie.accounts.subaccounts.enabled=true` e credenciais próprias. Um resultado remoto incerto fica UNKNOWN para análise; ainda falta reconciliação com listagem por `externalId`.
 - Saques de subconta: contrato oficial `POST /v2/sub-accounts/withdraw`, mínimo 100 centavos, destino fixo no CPF/CNPJ da subconta, `platformFee` descontada do valor e `externalId` idempotente para mesmo valor. Gateway HTTP valida ID, correlação, ambiente, valor e tarifa. Migration V13 e entidade Withdrawal persistem valor bruto, tarifa, líquido e estados. Serviço autentica proprietário, confere documento e saldo remoto, reserva solicitações pendentes sob lock de subconta e emite POST após commit. Replay local e timeout não geram novo saque. POST/GET autenticados em `/api/accounts/stores/{storeId}/withdrawals`. A listagem de saques da conta central exclui saques de subcontas; UNKNOWN continua reservado para revisão, sem repetição automática.
 - Reconciliação de subcontas UNKNOWN usa `GET /v2/sub-accounts/list?externalId=...`, paginação e validação de correlação, CPF, ambiente e ID remoto antes de ativar sob lock. Job Quartz separado no módulo accounts executa varredura limitada a cada 60 segundos.
+- Leitura de pedidos em `GET /api/orders` e `GET /api/orders/{id}` usa consultas filtradas no banco pelo cliente autenticado ou pela Store do vendedor; DTO omite comissão, dados de outras lojas e dados pessoais. Página limitada a 100 registros. `OrderReadServiceTest` teve RED por serviço ausente e GREEN após implementação; `OrderGraphJpaTest` validou filtros em PostgreSQL real.
 
 ## Em andamento
 
@@ -61,6 +62,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 ## Testes e TDD
 
 - Retomada de 27/11: RED de `WithdrawalContractTest`, `WithdrawalTest`, `SubAccountLookupTest` e `SubAccountReconciliationTest` por contratos/classes ausentes; GREEN após implementação. `WithdrawalServiceTest` cobre replay, timeout e reserva local. `WithdrawalJpaTest` passou com PostgreSQL real e V13. Suíte completa com `-Dspring.profiles.active=test`: 359 testes, zero falhas e zero erros. A primeira execução encontrou conexão RabbitMQ antes do startup completo; o teste passou após aguardar o log do broker. Execução sem perfil falha na configuração preexistente que habilita Orders sem `StockReservations` de produção.
+- Após leitura de pedidos, suíte completa com `-Dspring.profiles.active=test`: 361 testes, zero falhas e zero erros. Consultas JPA por cliente e Store foram validadas em PostgreSQL.
 
 - Baseline: `./mvnw test -q` passou com o estado inicial, incluindo a migration V8 e `OrderGraphJpaTest`.
 - RED: `./mvnw test -q -Dtest=OrderLifecycleTest` falhou em 2 testes pela ausência das transições de Order.

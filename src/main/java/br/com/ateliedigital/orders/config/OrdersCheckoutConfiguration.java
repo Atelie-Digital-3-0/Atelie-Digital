@@ -12,6 +12,8 @@ import br.com.ateliedigital.orders.repositories.CheckoutRepository;
 import br.com.ateliedigital.orders.repositories.PaymentRepository;
 import br.com.ateliedigital.orders.repositories.ShippingQuoteRepository;
 import br.com.ateliedigital.orders.repositories.WebhookEventRepository;
+import br.com.ateliedigital.orders.repositories.OrderRepository;
+import br.com.ateliedigital.store.service.StoreOwnership;
 import br.com.ateliedigital.orders.services.*;
 import br.com.ateliedigital.store.service.StoreShippingOrigins;
 import jakarta.persistence.EntityManager;
@@ -28,6 +30,9 @@ import java.time.Clock;
 @Configuration
 @ConditionalOnProperty(prefix = "atelie.orders", name = "enabled", havingValue = "true")
 public class OrdersCheckoutConfiguration {
+    @Bean OrderReadService orderReadService(OrderRepository orders, StoreOwnership ownership) {
+        return new OrderReadServiceImpl(orders, ownership);
+    }
     @Bean
     PaymentGateway ordersPaymentGateway(@Value("${atelie.orders.abacatepay.base-url}") String baseUrl,
                                         @Value("${atelie.orders.abacatepay.token}") String token,

@@ -6,4 +6,5 @@ import java.util.UUID;
 public interface StoreOwnership {
     void requireOwner(UUID storeId, UUID ownerId);
     UUID ownerId(UUID storeId);
+    UUID ownedStoreId(UUID ownerId);
 }
