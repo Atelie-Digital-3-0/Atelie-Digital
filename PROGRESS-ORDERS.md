@@ -38,6 +38,8 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - O serviço de saques passou a respeitar localmente o intervalo de 30 segundos por subconta documentado pelo provedor; RED/GREEN de `WithdrawalServiceTest`. A suíte completa após esse ajuste passou com 368 testes, zero falhas e erros. `WithdrawalConcurrencyJpaTest` confirmou no PostgreSQL real que duas solicitações concorrentes para a mesma subconta resultam em um único POST financeiro.
 - A reconciliação de subcontas UNKNOWN agora confere explicitamente o ambiente retornado pelo gateway antes de vincular a Store. `SubAccountReconciliationTest` teve RED de compilação pela nova exigência de ambiente e GREEN após injetar a configuração; o adapter HTTP também rejeita respostas de ambiente divergente.
 - Suíte completa após a proteção de ambiente e o teste de concorrência: `./mvnw test -q -Dspring.profiles.active=test`, 370 testes, zero falhas, zero erros e zero ignorados.
+- `RabbitPaymentExpirationConsumerIntegrationTest` usa RabbitMQ real via Testcontainers: confirmação remove a mensagem após ack, mensagem inválida recebe nack e chega à DLQ, e uma entrega sem ack é redeliverada após fechar o canal. O teste passou isoladamente; ainda faltam concorrência multi-instância e fluxo completo PostgreSQL + broker + HTTP.
+- Suíte completa após o teste de RabbitMQ real: `./mvnw test -q -Dspring.profiles.active=test`, 371 testes, zero falhas, zero erros e zero ignorados.
 
 ## Em andamento
 

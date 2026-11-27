@@ -1,6 +1,6 @@
 # Orders: execução local, produção e revisão de critérios
 
-Estado revisado em 27/11/2026 na branch `feature/orders`. A suíte completa com perfil `test` passou com 370 testes, zero falhas, zero erros e zero ignorados. `PROGRESS-ORDERS.md` registra os incrementos e a evidência RED/GREEN. Este documento distingue código existente de cobertura ainda necessária.
+Estado revisado em 27/11/2026 na branch `feature/orders`. A suíte completa com perfil `test` passou com 371 testes, zero falhas, zero erros e zero ignorados. `PROGRESS-ORDERS.md` registra os incrementos e a evidência RED/GREEN. Este documento distingue código existente de cobertura ainda necessária.
 
 ## Executar localmente
 
@@ -51,7 +51,7 @@ Foram confirmados os endpoints oficiais `POST /api/v2/me/cart`, `POST /api/v2/me
 | A20 | Parcial | Leitura de pedidos filtrada e snapshots persistidos; autorização de etiqueta ainda ausente. |
 | A21 | Atendido no escopo atual | Arredondamento, mínimo, overflow, frete e divergência de tarifa cobertos por testes. |
 | A22 | Atendido no escopo atual | Webhook PIX precoce, fora de ordem e recuperação persistida cobertos. |
-| A23 | Parcial | Publisher RabbitMQ real e consumer com ack/nack testado em mock; falta ack/nack e redelivery reais, múltiplas instâncias. |
+| A23 | Parcial | Publisher e ack/nack/redelivery do consumer verificados em RabbitMQ real; faltam fluxo completo com PostgreSQL e múltiplas instâncias. |
 
 ## Arquitetura e dependências pendentes
 
