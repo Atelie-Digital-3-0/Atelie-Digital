@@ -46,12 +46,15 @@ public record CheckoutRequest(UUID addressId, List<Item> items, List<ShippingSel
                 shippingSelections.stream().sorted(Comparator.comparing(ShippingSelection::storeId)).toList());
     }
     /** Versioned, length-delimited canonical encoding; no ambiguous separator concatenation. */
-    public String requestHash() {
+    public String compositionHash() { return hash(false); }
+    public String requestHash() { return hash(true); }
+
+    private String hash(boolean includeShippingSelections) {
         var request = normalized();
         try {
             var bytes = new ByteArrayOutputStream();
             var data = new DataOutputStream(bytes);
-            data.writeInt(1);
+            data.writeInt(includeShippingSelections ? 1 : 2);
             data.writeUTF(request.addressId().toString());
             data.writeInt(request.items().size());
             for (var item : request.items()) {
@@ -59,11 +62,13 @@ public record CheckoutRequest(UUID addressId, List<Item> items, List<ShippingSel
                 data.writeUTF(item.skuId() == null ? "" : item.skuId().toString());
                 data.writeInt(item.quantity());
             }
-            data.writeInt(request.shippingSelections().size());
-            for (var selection : request.shippingSelections()) {
-                data.writeUTF(selection.storeId().toString());
-                data.writeUTF(selection.quoteId().toString());
-                data.writeUTF(selection.serviceId());
+            if (includeShippingSelections) {
+                data.writeInt(request.shippingSelections().size());
+                for (var selection : request.shippingSelections()) {
+                    data.writeUTF(selection.storeId().toString());
+                    data.writeUTF(selection.quoteId().toString());
+                    data.writeUTF(selection.serviceId());
+                }
             }
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes.toByteArray()));
         } catch (IOException | NoSuchAlgorithmException impossible) {

@@ -39,4 +39,16 @@ class CheckoutRequestTest {
         assertThrows(ArithmeticException.class, () -> request(new Item(product, null, Integer.MAX_VALUE),
                 new Item(product, null, 1)).normalized());
     }
+    @Test void compositionHashBindsAddressAndItemsWithoutDependingOnQuoteSelection() {
+        var original = request(new Item(product, null, 1), new Item(product, sku, 2));
+        var reordered = request(new Item(product, sku, 2), new Item(product, null, 1));
+        var differentQuote = new CheckoutRequest(address, original.items(), List.of(
+                new ShippingSelection(shipping.storeId(), UUID.randomUUID(), "2")));
+        assertEquals(original.compositionHash(), reordered.compositionHash());
+        assertEquals(original.compositionHash(), differentQuote.compositionHash());
+        assertNotEquals(original.compositionHash(), request(new Item(product, null, 2),
+                new Item(product, sku, 2)).compositionHash());
+        assertNotEquals(original.compositionHash(), new CheckoutRequest(UUID.randomUUID(),
+                original.items(), original.shippingSelections()).compositionHash());
+    }
 }

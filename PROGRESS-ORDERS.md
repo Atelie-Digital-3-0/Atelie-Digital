@@ -6,6 +6,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 
 - Histórico de Checkout e Payment, constraints e migration V7, com testes de persistência.
 - Cálculo de comissão e split por loja, normalização de itens e regras básicas de ciclo de vida de Checkout e Payment.
+- Hash canônico de composição de itens e endereço para vincular cotações sem depender da opção de frete selecionada.
 - Adaptador de criação PIX AbacatePay v2, com testes de contrato HTTP local. O uso comercial depende de validação da conta.
 - Grafo JPA de Order, OrderItem, Shipment e PaymentSplit, com migration V8 e teste PostgreSQL. Transições básicas de Order e Shipment cobertas por testes de unidade.
 - Contratos `ProductCatalog` e `StockReservations` e adapter `InMemoryProductsAdapter` exclusivo dos perfis `dev` e `test`.
@@ -68,6 +69,8 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - RED da elegibilidade: `./mvnw test -q -Dtest=StorePaymentAccountsTest` falhou em 2 cenários pela ausência da regra.
 - GREEN da elegibilidade: `./mvnw test -q -Dtest=StorePaymentAccountsTest,SubAccountJpaTest` passou.
 - Suíte completa após a elegibilidade: `./mvnw test -q` passou (exit 0), com 316 testes, zero falhas e zero erros.
+- RED do hash de composição: `./mvnw test -q -Dtest=CheckoutRequestTest` falhou ao comparar quantidades e endereços distintos.
+- GREEN do hash de composição: o mesmo comando passou após a implementação.
 - Suíte completa após a migration V9: `./mvnw test -q` passou (exit 0), com 314 testes, zero falhas e zero erros.
 - Suíte completa após a cotação HTTP: `./mvnw test -q` passou (exit 0), com 310 testes, zero falhas e zero erros.
 - Um teste adicional de proteção para resposta PIX tardia após falha definitiva já passava com a implementação existente. Foi mantido como regressão, sem alegar RED.
@@ -86,4 +89,4 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 
 ## Próximo incremento
 
-- Implementar o serviço de provisionamento Store–SubAccount com autorização, estado incerto e reconciliação. Configurar o gateway de frete e persistir referências de cotação verificáveis.
+- Persistir e validar referências de cotação verificáveis por composição, cliente e prazo; depois orquestrar checkout T1/T2 com PIX fora da transação. Provisionamento de subcontas permanece pendente.
