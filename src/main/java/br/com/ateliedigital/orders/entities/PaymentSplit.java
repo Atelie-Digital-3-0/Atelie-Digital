@@ -15,6 +15,8 @@ public class PaymentSplit {
     private long commissionAmount;
     private long transferAmount;
     protected PaymentSplit() {}
+    public String subAccountExternalId() { return subAccountExternalId; }
+    public long transferAmount() { return transferAmount; }
     public PaymentSplit(Payment payment, CheckoutAmounts.StoreSplit split, String subAccountExternalId) {
         if (payment == null || split == null || subAccountExternalId == null || subAccountExternalId.isBlank()) {
             throw new IllegalArgumentException("Invalid payment split");

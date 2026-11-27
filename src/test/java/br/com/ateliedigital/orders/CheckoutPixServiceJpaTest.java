@@ -1,0 +1,115 @@
+package br.com.ateliedigital.orders;
+
+import br.com.ateliedigital.accounts.service.StorePaymentAccounts;
+import br.com.ateliedigital.orders.dtos.CheckoutRequest;
+import br.com.ateliedigital.orders.entities.ShippingQuote;
+import br.com.ateliedigital.orders.enums.PaymentStatus;
+import br.com.ateliedigital.orders.integrations.PaymentGateway;
+import br.com.ateliedigital.orders.integrations.PaymentGatewayException;
+import br.com.ateliedigital.orders.products.InMemoryProductsAdapter;
+import br.com.ateliedigital.orders.repositories.CheckoutRepository;
+import br.com.ateliedigital.orders.repositories.PaymentRepository;
+import br.com.ateliedigital.orders.repositories.ShippingQuoteRepository;
+import br.com.ateliedigital.orders.services.CheckoutCatalogServiceImpl;
+import br.com.ateliedigital.orders.services.CheckoutDraftServiceImpl;
+import br.com.ateliedigital.orders.services.CheckoutPixServiceImpl;
+import br.com.ateliedigital.support.PostgresIntegrationTest;
+import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.UUID;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+class CheckoutPixServiceJpaTest extends PostgresIntegrationTest {
+    @Autowired CheckoutRepository checkouts;
+    @Autowired PaymentRepository payments;
+    @Autowired ShippingQuoteRepository quotes;
+    @Autowired EntityManager em;
+    @Autowired PlatformTransactionManager manager;
+    @Autowired JdbcTemplate jdbc;
+    private final Instant now = Instant.parse("2026-11-27T12:00:00Z");
+
+    private record Fixture(CheckoutDraftServiceImpl drafts, CheckoutPixServiceImpl pix,
+                           PaymentGateway gateway, InMemoryProductsAdapter stock,
+                           UUID customer, CheckoutRequest request) {}
+
+    private Fixture fixture() {
+        var customer = UUID.randomUUID();
+        var address = UUID.randomUUID();
+        var stock = new InMemoryProductsAdapter();
+        var item = new CheckoutRequest.Item(InMemoryProductsAdapter.PRODUCT_A, null, 1);
+        var catalog = new CheckoutCatalogServiceImpl(stock);
+        var store = catalog.resolve(List.of(item)).keySet().iterator().next();
+        var quote = new ShippingQuote(customer, store, address, "a".repeat(64), "1", 500,
+                "origin", "destination", "provider quote", now.plusSeconds(600));
+        var saved = new TransactionTemplate(manager).execute(tx -> quotes.saveAndFlush(quote));
+        var request = new CheckoutRequest(address, List.of(item),
+                List.of(new CheckoutRequest.ShippingSelection(store, saved.id(), "1")));
+        jdbc.update("update orders.shipping_quotes set composition_hash=? where id=?",
+                request.compositionHash(), saved.id());
+        var accounts = mock(StorePaymentAccounts.class);
+        when(accounts.activeProviderId(store)).thenReturn("sacc_" + store);
+        var gateway = mock(PaymentGateway.class);
+        var tx = new TransactionTemplate(manager);
+        var clock = Clock.fixed(now, ZoneOffset.UTC);
+        return new Fixture(new CheckoutDraftServiceImpl(checkouts, quotes, catalog, accounts, stock, em, tx, clock, 80),
+                new CheckoutPixServiceImpl(checkouts, payments, em, gateway, stock, tx, clock), gateway,
+                stock, customer, request);
+    }
+
+    @Test void validPixPersistsPendingAndReplayDoesNotCreateAgain() {
+        var f = fixture();
+        var draft = f.drafts().create(f.customer(), "pix-success", f.request());
+        when(f.gateway().create(any())).thenAnswer(invocation -> {
+            PaymentGateway.CreatePix sent = invocation.getArgument(0);
+            assertEquals(10_500, sent.amount());
+            assertEquals(1, sent.splits().size());
+            assertEquals(9_500, sent.splits().getFirst().amount());
+            return new PaymentGateway.Pix("pix_123", 10_500, "PENDING", now.plusSeconds(900),
+                    "000201PIX", null, null, true);
+        });
+        var created = f.pix().issue(draft);
+        var replay = f.pix().issue(f.drafts().create(f.customer(), "pix-success", f.request()));
+        assertEquals(PaymentStatus.PENDING, created.status());
+        assertEquals("000201PIX", replay.brCode());
+        assertEquals("pix_123", jdbc.queryForObject("select provider_external_id from orders.payments where id=?",
+                String.class, draft.paymentId()));
+        verify(f.gateway(), times(1)).create(any());
+    }
+
+    @Test void definiteRejectionCancelsGraphAndReleasesStock() {
+        var f = fixture();
+        var draft = f.drafts().create(f.customer(), "pix-rejected", f.request());
+        when(f.gateway().create(any())).thenThrow(new PaymentGatewayException(PaymentGatewayException.Outcome.REJECTED));
+        var result = f.pix().issue(draft);
+        assertEquals(PaymentStatus.FAILED, result.status());
+        assertEquals(5, f.stock().find(InMemoryProductsAdapter.PRODUCT_A, null).available());
+        assertEquals("CANCELLED", jdbc.queryForObject("select status from orders.checkouts where id=?",
+                String.class, draft.checkoutId()));
+        assertEquals("CANCELLED", jdbc.queryForObject("select status from orders.orders where checkout_id=?",
+                String.class, draft.checkoutId()));
+    }
+
+    @Test void ambiguousFailureKeepsReservationAndNeverRetriesOnReplay() {
+        var f = fixture();
+        var draft = f.drafts().create(f.customer(), "pix-unknown", f.request());
+        when(f.gateway().create(any())).thenThrow(new PaymentGatewayException(PaymentGatewayException.Outcome.UNKNOWN));
+        var result = f.pix().issue(draft);
+        var replay = f.pix().issue(f.drafts().create(f.customer(), "pix-unknown", f.request()));
+        assertEquals(PaymentStatus.CREATION_UNKNOWN, result.status());
+        assertEquals(PaymentStatus.CREATION_UNKNOWN, replay.status());
+        assertEquals(4, f.stock().find(InMemoryProductsAdapter.PRODUCT_A, null).available());
+        assertTrue(jdbc.queryForObject("select reconciliation_required from orders.checkouts where id=?",
+                Boolean.class, draft.checkoutId()));
+        verify(f.gateway(), times(1)).create(any());
+    }
+}

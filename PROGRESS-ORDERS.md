@@ -18,6 +18,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - Entidade `SubAccount` e migration V9 com vínculo único por Store, correlação única, ID remoto único e estado local de provisionamento.
 - `StorePaymentAccounts` expõe somente o ID remoto de subcontas ACTIVE e impede split para lojas sem subconta válida.
 - T1 do checkout persiste Checkout, Payment CREATING, uma Order e Shipment por loja, OrderItems e PaymentSplits com snapshots financeiros; valida cotação persistida, subconta ativa e reserva de estoque. Replay sequencial e concorrente pela mesma chave reutiliza o mesmo checkout; falha de constraint compensa a reserva do adapter temporário.
+- T2 do checkout chama PaymentGateway fora da transação local, valida o PIX e persiste ID, código, prazo e estado PENDING. Replay não faz nova chamada. Rejeição definitiva cancela grafo e libera reserva; retorno ambíguo mantém estoque e exige reconciliação.
 
 ## Em andamento
 
@@ -83,6 +84,9 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - GREEN T1: o mesmo comando passou com duas lojas, um pagamento, splits e reserva única.
 - RED da concorrência: o mesmo comando falhou com violação de `uk_checkout_customer_key` na segunda transação.
 - GREEN da concorrência: o mesmo comando passou após compensar a reserva perdedora e reler o checkout vencedor em nova transação; 2 testes, zero falhas e erros.
+- RED T2: `./mvnw test -q -Dtest=CheckoutPixServiceJpaTest` falhou nos três cenários por `UnsupportedOperationException` do serviço ainda sem implementação.
+- GREEN T2: o mesmo comando passou após a implementação (3 testes, zero falhas e erros). Repetido nesta retomada: `exit 0`; relatório Surefire confirma 3/0/0.
+- Regressão T1/T2: `./mvnw test -q -Dtest=CheckoutPixServiceJpaTest,CheckoutDraftServiceJpaTest` passou (exit 0).
 
 ## Commits desta retomada
 
@@ -97,7 +101,8 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - `c8f0a6f` `feat(accounts): require active subaccount for store splits`.
 - `79eb073` `feat(orders): fingerprint checkout composition for shipping quotes`.
 - `d105a75` `feat(orders): persist shipping quote identity and expiry`.
+- `2eebfdb` `feat(orders): persist idempotent multi-store checkout draft`.
 
 ## Próximo incremento
 
-- Implementar T2 do checkout: chamar `PaymentGateway` fora da transação, persistir PIX validado, distinguir falha definitiva e resultado ambíguo e não emitir segunda cobrança em replay. A emissão HTTP de cotações e o provisionamento de subcontas ainda estão pendentes.
+- Ligar T1 e T2 a uma interface pública de checkout, expor endpoints autenticados e emitir cotações válidas. Publicação de expiração, webhooks e reconciliação seguem pendentes.

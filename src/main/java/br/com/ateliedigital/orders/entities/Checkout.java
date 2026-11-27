@@ -59,6 +59,7 @@ public class Checkout {
     }
     public CheckoutStatus status() { return status; }
     public boolean reconciliationRequired() { return reconciliationRequired; }
+    public void requireReconciliation() { reconciliationRequired = true; }
     public Instant paidAt() { return paidAt; }
     public void paymentCreated() {
         if (status == CheckoutStatus.CREATING) status = CheckoutStatus.PENDING_PAYMENT;

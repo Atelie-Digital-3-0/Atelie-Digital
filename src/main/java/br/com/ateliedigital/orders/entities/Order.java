@@ -22,6 +22,7 @@ public class Order {
     private Instant createdAt;
     private Instant updatedAt;
     protected Order() {}
+    public UUID id() { return id; }
     public OrderStatus status() { return status; }
     public void markPaid() { transition(OrderStatus.PENDING, OrderStatus.PAID); }
     public void markProcessing() { transition(OrderStatus.PAID, OrderStatus.PROCESSING); }

@@ -38,6 +38,8 @@ public class Payment {
     protected Payment() {}
     public UUID id() { return id; }
     public UUID correlationId() { return correlationId; }
+    public long amount() { return amount; }
+    public String brCode() { return brCode; }
     public Checkout checkout() { return checkout; }
     public String providerExternalId() { return providerExternalId; }
     public Instant expiresAt() { return expiresAt; }
