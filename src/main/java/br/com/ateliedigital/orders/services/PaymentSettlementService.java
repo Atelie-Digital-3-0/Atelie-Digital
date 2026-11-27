@@ -5,4 +5,5 @@ import java.util.UUID;
 
 public interface PaymentSettlementService {
     PaymentStatus reconcile(UUID paymentId);
+    void recordTrustedFee(UUID paymentId, long amount, long fee);
 }

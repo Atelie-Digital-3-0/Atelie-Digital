@@ -10,6 +10,7 @@ import br.com.ateliedigital.orders.products.StockReservations;
 import br.com.ateliedigital.orders.repositories.CheckoutRepository;
 import br.com.ateliedigital.orders.repositories.PaymentRepository;
 import br.com.ateliedigital.orders.repositories.ShippingQuoteRepository;
+import br.com.ateliedigital.orders.repositories.WebhookEventRepository;
 import br.com.ateliedigital.orders.services.*;
 import br.com.ateliedigital.store.service.StoreShippingOrigins;
 import jakarta.persistence.EntityManager;
@@ -86,5 +87,16 @@ public class OrdersCheckoutConfiguration {
                                                       StockReservations stock, PlatformTransactionManager manager) {
         return new PaymentSettlementServiceImpl(checkouts, payments, em, gateway, stock,
                 new TransactionTemplate(manager), Clock.systemUTC());
+    }
+
+    @Bean
+    PaymentWebhookIngestion paymentWebhookIngestion(WebhookEventRepository events, PaymentRepository payments,
+                                                    PaymentSettlementService settlement,
+                                                    tools.jackson.databind.ObjectMapper mapper,
+                                                    @Value("${atelie.orders.abacatepay.webhook-secret}") String secret,
+                                                    @Value("${atelie.orders.abacatepay.webhook-signing-key}") String signingKey,
+                                                    @Value("${atelie.orders.abacatepay.development:false}") boolean development) {
+        return new PaymentWebhookIngestionImpl(events, payments, settlement, mapper,
+                Clock.systemUTC(), secret, signingKey, development);
     }
 }

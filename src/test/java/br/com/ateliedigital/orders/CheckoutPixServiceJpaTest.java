@@ -128,6 +128,11 @@ class CheckoutPixServiceJpaTest extends PostgresIntegrationTest {
         assertEquals(4, f.stock().find(InMemoryProductsAdapter.PRODUCT_A, null).available());
         assertEquals("PAID", jdbc.queryForObject("select status from orders.checkouts where id=?", String.class, draft.checkoutId()));
         assertEquals("PAID", jdbc.queryForObject("select status from orders.orders where checkout_id=?", String.class, draft.checkoutId()));
+        settlement.recordTrustedFee(draft.paymentId(), 10_500, 100);
+        assertEquals(100L, jdbc.queryForObject("select actual_fee from orders.payments where id=?", Long.class, draft.paymentId()));
+        assertTrue(jdbc.queryForObject("select reconciliation_required from orders.checkouts where id=?", Boolean.class, draft.checkoutId()));
+        settlement.recordTrustedFee(draft.paymentId(), 10_500, 100);
+        assertThrows(IllegalStateException.class, () -> settlement.recordTrustedFee(draft.paymentId(), 10_500, 80));
     }
 
     @Test void onlyRemoteExpiryCancelsAndReleasesStock() {

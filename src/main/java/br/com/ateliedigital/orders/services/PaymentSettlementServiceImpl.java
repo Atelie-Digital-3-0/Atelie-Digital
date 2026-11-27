@@ -78,4 +78,15 @@ public class PaymentSettlementServiceImpl implements PaymentSettlementService {
         return em.createQuery("select o from Order o where o.checkout.id=:id", Order.class)
                 .setParameter("id", checkoutId).getResultList();
     }
+
+    @Override public void recordTrustedFee(UUID paymentId, long amount, long fee) {
+        if (paymentId == null || fee < 0) throw new IllegalArgumentException("Invalid payment fee evidence");
+        transactions.executeWithoutResult(tx -> {
+            var payment = payments.findById(paymentId).orElseThrow();
+            var checkout = checkouts.lockById(payment.checkout().id()).orElseThrow();
+            if (payment.status() != PaymentStatus.PAID) throw new IllegalStateException("Payment is not confirmed");
+            payment.confirm(amount, fee, clock.instant());
+            if (payment.feeDivergence()) checkout.requireReconciliation();
+        });
+    }
 }

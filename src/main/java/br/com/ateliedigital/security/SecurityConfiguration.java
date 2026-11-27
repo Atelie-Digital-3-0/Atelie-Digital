@@ -39,6 +39,7 @@ public class SecurityConfiguration {
                         // (o dono da loja e identificado pelo JWT e recebe o papel ARTISAN no cadastro da loja).
                         .requestMatchers(HttpMethod.GET, "/api/home/**", "/api/products/**", "/api/stores/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/accounts").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/orders/webhooks/abacatepay").permitAll()
                         .requestMatchers("/api/audit/**", "/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer
