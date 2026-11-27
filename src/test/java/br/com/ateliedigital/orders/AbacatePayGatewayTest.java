@@ -64,10 +64,15 @@ class AbacatePayGatewayTest {
                 assertThrows(PaymentGatewayException.class, () -> gateway.create(request())).outcome());
         server.verify();
     }
-    @Test void queryUsesDocumentedGetAndChecksIdentity() {
-        server.expect(requestTo("https://api.abacatepay.com/v2/transparents/get?id=pix_test"))
-                .andExpect(method(HttpMethod.GET)).andRespond(withSuccess(response(11000,true),MediaType.APPLICATION_JSON));
-        assertEquals("PENDING",gateway.get("pix_test").status());
+    @Test void queryUsesPixCheckAndAcceptsDocumentedMinimalResponse() {
+        server.expect(requestTo("https://api.abacatepay.com/v2/transparents/check?id=pix_test"))
+                .andExpect(method(HttpMethod.GET)).andRespond(withSuccess("""
+                        {"data":{"id":"pix_test","status":"PENDING","expiresAt":"2026-11-26T12:15:00Z"},
+                         "error":null,"success":true}
+                        """,MediaType.APPLICATION_JSON));
+        var observed = gateway.get("pix_test");
+        assertEquals("pix_test", observed.externalId());
+        assertEquals("PENDING", observed.status());
         server.verify();
     }
     @Test void invalidSplitsFailBeforeHttp() {

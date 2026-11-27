@@ -39,13 +39,21 @@ public class AbacatePayPaymentGateway implements PaymentGateway {
             throw new PaymentGatewayException(UNKNOWN);
         }
     }
-    public Pix get(String externalId) {
+    public Observation get(String externalId) {
         if (externalId == null || externalId.isBlank()) throw new IllegalArgumentException("Payment ID required");
         try {
-            var pix = decode(client.get().uri(b -> b.path("/transparents/get").queryParam("id", externalId).build())
-                    .retrieve().body(Map.class));
-            if (!externalId.equals(pix.externalId())) throw new IllegalArgumentException("Mismatched payment identity");
-            return pix;
+            var envelope = client.get().uri(b -> b.path("/transparents/check")
+                    .queryParam("id", externalId).build()).retrieve().body(Map.class);
+            if (envelope == null || envelope.get("error") != null
+                    || !(envelope.get("data") instanceof Map<?, ?> data)) {
+                throw new IllegalArgumentException("Invalid provider envelope");
+            }
+            var id = requiredString(data, "id");
+            var status = requiredString(data, "status");
+            if (!externalId.equals(id) || !Set.of("PENDING", "PAID", "EXPIRED", "CANCELLED").contains(status)) {
+                throw new IllegalArgumentException("Mismatched PIX identity or status");
+            }
+            return new Observation(id, status, Instant.parse(requiredString(data, "expiresAt")));
         } catch (RuntimeException failure) {
             // In particular, a 404 is not evidence of definitive non-execution.
             throw new PaymentGatewayException(UNAVAILABLE);

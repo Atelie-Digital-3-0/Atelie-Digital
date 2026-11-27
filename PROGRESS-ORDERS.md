@@ -21,6 +21,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - T2 do checkout chama PaymentGateway fora da transação local, valida o PIX e persiste ID, código, prazo e estado PENDING. Replay não faz nova chamada. Rejeição definitiva cancela grafo e libera reserva; retorno ambíguo mantém estoque e exige reconciliação.
 - `CheckoutOperations` liga T1/T2, verifica titularidade do endereço via contrato de accounts e consulta checkout/pagamento por cliente. `CheckoutApiController` expõe POST e GET autenticados, com 201/200/202 conforme criação/replay/estado incerto. Beans são habilitados somente com `atelie.orders.enabled=true` e exigem credenciais, tarifa PIX configurada e adapter real de products em produção.
 - Cotação de frete por loja usa os endereços cadastrados do cliente e da Store, consulta Melhor Envio fora de transação longa, persiste opções vinculadas ao hash de composição e devolve IDs para seleção no checkout. `POST /api/orders/checkouts/quotes` exige cliente autenticado. O hash da composição funciona antes de haver seleção de frete.
+- Consulta PIX corrigida conforme a documentação oficial: `GET /transparents/check?id=...` devolve ID, status e validade, em contrato `PaymentGateway.Observation` distinto da resposta completa de criação.
 
 ## Em andamento
 
@@ -101,6 +102,8 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - RED do endpoint de cotação: `./mvnw test -q -Dtest=CheckoutApiControllerTest` falhou por endpoint sem implementação.
 - GREEN do endpoint e fluxo: `./mvnw test -q -Dtest=CheckoutApiControllerTest,ShippingQuoteFlowJpaTest,CheckoutRequestTest` passou.
 - Suíte completa após cotação: `./mvnw test -q` passou (exit 0), 327 testes, zero falhas e erros em 44 relatórios.
+- RED da consulta PIX: `./mvnw test -q -Dtest=AbacatePayGatewayTest` falhou porque o adapter chamava `/transparents/get` e esperava campos ausentes na resposta oficial de `/transparents/check`.
+- GREEN da consulta PIX: o mesmo comando passou após corrigir a rota e separar o DTO de observação.
 
 ## Commits desta retomada
 
@@ -118,6 +121,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - `2eebfdb` `feat(orders): persist idempotent multi-store checkout draft`.
 - `d87cea4` `feat(orders): create PIX outside checkout transaction`.
 - `e1898c4` `feat(orders): expose authenticated checkout creation and payment query`.
+- `eb0c028` `feat(orders): persist multi-store shipping quotes for checkout`.
 
 ## Próximo incremento
 
