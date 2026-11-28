@@ -189,4 +189,33 @@ class ProductControllerTest {
                 anyList()
         );
     }
+
+    @Test
+    void shouldGetProductDetailsById() throws Exception {
+        UUID storeId = UUID.randomUUID();
+        ProductResponses.ProductResponse response =
+                new ProductResponses.ProductResponse(
+                        productId,
+                        storeId,
+                        "Vaso artesanal",
+                        "Vaso produzido manualmente",
+                        List.of(),
+                        null,
+                        null
+                );
+
+        when(productService.getProductById(productId)).thenReturn(response);
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .get("/api/products/{productId}", productId))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.id").value(productId.toString()))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.name").value("Vaso artesanal"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.variations").isArray());
+
+        verify(productService).getProductById(productId);
+    }
 }
