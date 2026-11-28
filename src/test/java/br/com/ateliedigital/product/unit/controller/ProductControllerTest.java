@@ -6,14 +6,19 @@ import br.com.ateliedigital.product.dto.responses.ProductResponses;
 import br.com.ateliedigital.product.service.ProductService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.web.PageableHandlerMethodArgumentResolver;
 import org.springframework.http.MediaType;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import tools.jackson.databind.json.JsonMapper;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
@@ -26,7 +31,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 class ProductControllerTest {
 
@@ -41,9 +48,17 @@ class ProductControllerTest {
     @BeforeEach
     void setUp() {
         productService = mock(ProductService.class);
+        JsonMapper jsonMapper = JsonMapper.builder().build();
         mockMvc = MockMvcBuilders.standaloneSetup(
                 new ProductController(productService)
-        ).build();
+        )
+                .setCustomArgumentResolvers(
+                        new PageableHandlerMethodArgumentResolver()
+                )
+                .setMessageConverters(
+                        new JacksonJsonHttpMessageConverter(jsonMapper)
+                )
+                .build();
 
         artisanId = UUID.randomUUID();
         productId = UUID.randomUUID();
@@ -206,16 +221,63 @@ class ProductControllerTest {
 
         when(productService.getProductById(productId)).thenReturn(response);
 
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                        .get("/api/products/{productId}", productId))
+        mockMvc.perform(get("/api/products/{productId}", productId))
                 .andExpect(status().isOk())
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
-                        .jsonPath("$.id").value(productId.toString()))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
-                        .jsonPath("$.name").value("Vaso artesanal"))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
-                        .jsonPath("$.variations").isArray());
+                .andExpect(jsonPath("$.id").value(productId.toString()))
+                .andExpect(jsonPath("$.name").value("Vaso artesanal"))
+                .andExpect(jsonPath("$.variations").isArray());
 
         verify(productService).getProductById(productId);
+    }
+
+    @Test
+    void shouldSearchProductsWithFilters() {
+        UUID storeId = UUID.randomUUID();
+        UUID categoryId = UUID.randomUUID();
+        org.springframework.data.domain.PageRequest pageable =
+                org.springframework.data.domain.PageRequest.of(0, 20);
+
+        ProductResponses.ProductResponse response =
+                new ProductResponses.ProductResponse(
+                        productId,
+                        storeId,
+                        "Vaso artesanal",
+                        "Vaso produzido manualmente",
+                        List.of(),
+                        null,
+                        null
+                );
+
+        when(productService.searchProducts(
+                eq("vaso"),
+                eq(categoryId),
+                eq(new BigDecimal("80.00")),
+                eq(pageable)
+        )).thenReturn(new PageImpl<>(List.of(response)));
+
+        org.springframework.http.ResponseEntity<
+                org.springframework.data.domain.Page<ProductResponses.ProductResponse>
+                > result = new ProductController(productService).search(
+                        "vaso",
+                        categoryId,
+                        new BigDecimal("80.00"),
+                        pageable
+        );
+
+        org.junit.jupiter.api.Assertions.assertEquals(
+                org.springframework.http.HttpStatus.OK,
+                result.getStatusCode()
+        );
+        org.junit.jupiter.api.Assertions.assertEquals(
+                productId,
+                result.getBody().getContent().getFirst().id()
+        );
+
+        verify(productService).searchProducts(
+                eq("vaso"),
+                eq(categoryId),
+                eq(new BigDecimal("80.00")),
+                eq(pageable)
+        );
     }
 }
