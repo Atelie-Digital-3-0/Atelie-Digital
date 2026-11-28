@@ -280,4 +280,43 @@ class ProductControllerTest {
                 eq(pageable)
         );
     }
+
+    @Test
+    void shouldListAvailableProductsForStoreVitrine() {
+        UUID storeId = UUID.randomUUID();
+        org.springframework.data.domain.PageRequest pageable =
+                org.springframework.data.domain.PageRequest.of(0, 20);
+
+        ProductResponses.ProductResponse response =
+                new ProductResponses.ProductResponse(
+                        productId,
+                        storeId,
+                        "Vaso artesanal",
+                        "Vaso produzido manualmente",
+                        List.of(),
+                        null,
+                        null
+                );
+
+        when(productService.getAvailableProductsByStore(storeId, pageable))
+                .thenReturn(new PageImpl<>(List.of(response)));
+
+        org.springframework.http.ResponseEntity<
+                org.springframework.data.domain.Page<ProductResponses.ProductResponse>
+                > result = new ProductController(productService).getByStore(
+                        storeId,
+                        pageable
+        );
+
+        org.junit.jupiter.api.Assertions.assertEquals(
+                org.springframework.http.HttpStatus.OK,
+                result.getStatusCode()
+        );
+        org.junit.jupiter.api.Assertions.assertEquals(
+                productId,
+                result.getBody().getContent().getFirst().id()
+        );
+
+        verify(productService).getAvailableProductsByStore(storeId, pageable);
+    }
 }
