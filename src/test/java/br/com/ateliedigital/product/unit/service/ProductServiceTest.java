@@ -404,6 +404,27 @@ class ProductServiceTest {
         verifyNoInteractions(productRepository);
     }
 
+    @Test
+    void shouldReturnOnlyAvailableProductsFromStoreVitrine() {
+        PageRequest pageable = PageRequest.of(0, 10);
+        Page<ProductModel> products = new PageImpl<>(List.of(product));
+
+        doNothing().when(storeManagement)
+                .validateActiveStore(storeId);
+
+        when(productRepository.findAvailableByStoreId(storeId, pageable))
+                .thenReturn(products);
+        mockProductResponse();
+
+        Page<ProductResponses.ProductResponse> result =
+                productService.getAvailableProductsByStore(storeId, pageable);
+
+        assertEquals(1, result.getTotalElements());
+        assertEquals(productId, result.getContent().getFirst().id());
+        verify(productRepository)
+                .findAvailableByStoreId(storeId, pageable);
+    }
+
     // UPDATE PRODUCT
 
     @Test

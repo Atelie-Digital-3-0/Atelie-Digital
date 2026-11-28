@@ -687,4 +687,18 @@ public class ProductService {
         return productRepository.search(namePattern, categoryId, maxPrice, pageable)
                 .map(this::toResponse);
     }
+
+    /**
+     * Lists available products from a store.
+     */
+    @Transactional(readOnly = true)
+    public Page<ProductResponses.ProductResponse> getAvailableProductsByStore(
+            UUID storeId,
+            Pageable pageable
+    ) {
+        storeManagement.validateActiveStore(storeId);
+
+        return productRepository.findAvailableByStoreId(storeId, pageable)
+                .map(this::toResponse);
+    }
 }

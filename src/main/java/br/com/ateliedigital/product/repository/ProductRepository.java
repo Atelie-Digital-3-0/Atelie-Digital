@@ -67,4 +67,22 @@ public interface ProductRepository extends JpaRepository<ProductModel, UUID> {
             @Param("maxPrice") BigDecimal maxPrice,
             Pageable pageable
     );
+
+    @Query("""
+            SELECT p
+            FROM ProductModel p
+            WHERE p.storeId = :storeId
+              AND p.isDeleted = false
+              AND EXISTS (
+                    SELECT v
+                    FROM ProductVariationModel v
+                    WHERE v.product = p
+                      AND v.isDeleted = false
+                      AND v.stock > 0
+                  )
+            """)
+    Page<ProductModel> findAvailableByStoreId(
+            @Param("storeId") UUID storeId,
+            Pageable pageable
+    );
 }

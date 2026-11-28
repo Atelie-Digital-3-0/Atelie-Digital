@@ -106,7 +106,7 @@ public class ProductController {
             ) Pageable pageable
     ) {
         return ResponseEntity.ok(
-                productService.getProductsByStore(storeId, pageable)
+                productService.getAvailableProductsByStore(storeId, pageable)
         );
     }
 
