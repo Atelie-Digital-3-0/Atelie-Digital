@@ -313,6 +313,53 @@ class ProductServiceTest {
         verifyNoInteractions(productMapper);
     }
 
+    @Test
+    void shouldReturnAllVariationsIncludingVariationWithoutStock() {
+        ProductVariationModel secondVariation = new ProductVariationModel();
+        secondVariation.setId(UUID.randomUUID());
+        secondVariation.setProduct(product);
+        secondVariation.setPrice(new BigDecimal("75.00"));
+        secondVariation.setStock(0);
+        secondVariation.setSku("VASO-002");
+        secondVariation.setPrimary(false);
+
+        ProductResponses.ProductVariationResponse secondVariationResponse =
+                new ProductResponses.ProductVariationResponse(
+                        secondVariation.getId(),
+                        new BigDecimal("75.00"),
+                        null,
+                        null,
+                        null,
+                        null,
+                        "VASO-002",
+                        0,
+                        null,
+                        null,
+                        false,
+                        List.of(),
+                        null,
+                        null
+                );
+
+        when(productRepository.findActiveById(productId))
+                .thenReturn(Optional.of(product));
+        when(productMapper.toResponse(product)).thenReturn(response);
+        when(variationRepository.findActiveByProductId(productId))
+                .thenReturn(List.of(variation, secondVariation));
+        when(variationMapper.toResponse(variation)).thenReturn(variationResponse);
+        when(variationMapper.toResponse(secondVariation)).thenReturn(secondVariationResponse);
+        when(imageRepository.findActiveByVariationId(variationId)).thenReturn(List.of());
+        when(imageRepository.findActiveByVariationId(secondVariation.getId())).thenReturn(List.of());
+
+        ProductResponses.ProductResponse result =
+                productService.getProductById(productId);
+
+        assertEquals(2, result.variations().size());
+        assertTrue(result.variations().stream()
+                .anyMatch(item -> item.stock() == 0));
+        verify(variationRepository).findActiveByProductId(productId);
+    }
+
     // LIST PRODUCTS
 
     @Test
