@@ -27,8 +27,10 @@ import br.com.ateliedigital.storage.service.StorageService;
 import org.springframework.web.multipart.MultipartFile;
 
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -661,5 +663,28 @@ public class ProductService {
                 product.getStoreId(),
                 artisanId
         );
+    }
+
+    /**
+     * Backward-compatible search: lists active products from a store.
+     */
+    @Transactional(readOnly = true)
+    public Page<ProductResponses.ProductResponse> searchProducts(
+            String q,
+            UUID categoryId,
+            BigDecimal maxPrice,
+            Pageable pageable
+    ) {
+        if (maxPrice != null && maxPrice.signum() < 0) {
+            throw new VioletedRule("The maximum price cannot be negative");
+        }
+
+        String namePattern = null;
+        if (q != null && !q.isBlank()) {
+            namePattern = "%" + q.trim().toLowerCase(Locale.ROOT) + "%";
+        }
+
+        return productRepository.search(namePattern, categoryId, maxPrice, pageable)
+                .map(this::toResponse);
     }
 }
