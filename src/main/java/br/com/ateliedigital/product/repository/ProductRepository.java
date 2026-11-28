@@ -47,21 +47,6 @@ public interface ProductRepository extends JpaRepository<ProductModel, UUID> {
     );
 
     @Query("""
-            SELECT p
-            FROM ProductModel p
-            WHERE p.storeId = :storeId
-              AND p.isDeleted = false
-              AND (p.name LIKE %:keyword% OR p.description LIKE %:keyword%)
-              AND p.price <= :maxPrice
-            """)
-    Page<ProductModel> findByKeywordAndCategoryAndMaxPrice(
-            @Param("storeId") UUID storeId,
-            @Param("keyword") String keyword,
-            @Param("maxPrice") BigDecimal maxPrice,
-            Pageable pageable
-    );
-
-    @Query("""
             SELECT DISTINCT p
             FROM ProductModel p, StoreModel s
             WHERE p.storeId = s.id
