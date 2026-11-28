@@ -1,4 +1,3 @@
-
 package br.com.ateliedigital.product.repository;
 
 import br.com.ateliedigital.product.model.ProductModel;
@@ -8,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -44,5 +44,42 @@ public interface ProductRepository extends JpaRepository<ProductModel, UUID> {
     boolean existsActiveByIdAndStoreId(
             @Param("productId") UUID productId,
             @Param("storeId") UUID storeId
+    );
+
+    @Query("""
+            SELECT p
+            FROM ProductModel p
+            WHERE p.storeId = :storeId
+              AND p.isDeleted = false
+              AND (p.name LIKE %:keyword% OR p.description LIKE %:keyword%)
+              AND p.price <= :maxPrice
+            """)
+    Page<ProductModel> findByKeywordAndCategoryAndMaxPrice(
+            @Param("storeId") UUID storeId,
+            @Param("keyword") String keyword,
+            @Param("maxPrice") BigDecimal maxPrice,
+            Pageable pageable
+    );
+
+    @Query("""
+            SELECT DISTINCT p
+            FROM ProductModel p, StoreModel s
+            WHERE p.storeId = s.id
+              AND p.isDeleted = false
+              AND s.deletedAt IS NULL
+              AND (:namePattern IS NULL OR LOWER(p.name) LIKE :namePattern)
+              AND (:categoryId IS NULL OR s.category.id = :categoryId)
+              AND (:maxPrice IS NULL OR (
+                    SELECT MIN(v.price)
+                    FROM ProductVariationModel v
+                    WHERE v.product = p
+                      AND v.isDeleted = false
+                  ) <= :maxPrice)
+            """)
+    Page<ProductModel> search(
+            @Param("namePattern") String namePattern,
+            @Param("categoryId") UUID categoryId,
+            @Param("maxPrice") BigDecimal maxPrice,
+            Pageable pageable
     );
 }
