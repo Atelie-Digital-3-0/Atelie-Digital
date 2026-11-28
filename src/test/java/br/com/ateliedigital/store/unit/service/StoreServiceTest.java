@@ -340,26 +340,55 @@ public class StoreServiceTest {
     void shouldUpdateStoreWhenRequesterIsOwner() {
         StoreRequests.UpdateStoreRequest request =
                 new StoreRequests.UpdateStoreRequest(
-                        null,
-                        null,
                         "Nova descrição",
+                        null,
+                        null,
                         null
                 );
 
         when(storeRepository.findByIdAndDeletedAtIsNull(storeId))
                 .thenReturn(Optional.of(store));
 
-        when(storeMapper.toResponse(store)).thenReturn(response);
+        doAnswer(invocation -> {
+                    store.setDescription(request.description());
+                    return null;
+                })
+                .when(storeMapper)
+                .updateEntity(request, store);
+
+        when(storeMapper.toResponse(store)).thenAnswer(invocation ->
+                new StoreResponses.StorePublicResponse(
+                        storeId,
+                        artisanId,
+                        store.getName(),
+                        store.getPhone(),
+                        store.getEmail(),
+                        store.getDescription(),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null
+                )
+        );
 
         StoreResponses.StorePublicResponse result =
                 storeService.updateStore(storeId, artisanId, request, null,
                 null);
 
         assertNotNull(result);
+        assertEquals("Nova descrição", result.description());
+
+        StoreResponses.StorePublicResponse publicResult =
+                storeService.getStoreById(storeId);
+
+        assertEquals("Nova descrição", publicResult.description());
+        assertEquals("Nova descrição", store.getDescription());
 
         verify(storeMapper).updateEntity(request, store);
         verify(addressMapper, never()).updateEntity(any(), any());
-        verify(storeMapper).toResponse(store);
+        verify(storeMapper, times(2)).toResponse(store);
     }
 
     @Test
