@@ -850,4 +850,56 @@ class ProductServiceTest {
                     .validateStoreOwnership(storeId, artisanId);
         }
     }
+
+    @Test
+    void shouldSearchActiveProductsWithFilters() {
+        PageRequest pageable = PageRequest.of(0, 10);
+        UUID categoryId = UUID.randomUUID();
+        BigDecimal maxPrice = new BigDecimal("80.00");
+
+        Page<ProductModel> products = new PageImpl<>(List.of(product));
+
+        when(productRepository.search("%vaso%", categoryId, maxPrice, pageable))
+                .thenReturn(products);
+        mockProductResponse();
+
+        Page<ProductResponses.ProductResponse> result =
+                productService.searchProducts("  Vaso  ", categoryId, maxPrice, pageable);
+
+        assertEquals(1, result.getTotalElements());
+        assertEquals(productId, result.getContent().getFirst().id());
+        verify(productRepository)
+                .search("%vaso%", categoryId, maxPrice, pageable);
+    }
+
+    @Test
+    void shouldSearchProductsWithoutOptionalFilters() {
+        PageRequest pageable = PageRequest.of(0, 20);
+        Page<ProductModel> products = new PageImpl<>(List.of(product));
+
+        when(productRepository.search(null, null, null, pageable))
+                .thenReturn(products);
+        mockProductResponse();
+
+        Page<ProductResponses.ProductResponse> result =
+                productService.searchProducts("   ", null, null, pageable);
+
+        assertEquals(1, result.getTotalElements());
+        verify(productRepository).search(null, null, null, pageable);
+    }
+
+    @Test
+    void shouldRejectNegativeMaximumPrice() {
+        assertThrows(
+                VioletedRule.class,
+                () -> productService.searchProducts(
+                        null,
+                        null,
+                        new BigDecimal("-1.00"),
+                        PageRequest.of(0, 20)
+                )
+        );
+
+        verifyNoInteractions(productRepository);
+    }
 }

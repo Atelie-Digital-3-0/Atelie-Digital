@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import java.math.BigDecimal;
 import java.net.URI;
 import java.util.List;
 import java.util.UUID;
@@ -237,5 +238,21 @@ public class ProductController {
         );
 
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/products/search")
+    public ResponseEntity<Page<ProductResponses.ProductResponse>> search(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) UUID categoryId,
+            @RequestParam(required = false) BigDecimal maxPrice,
+            @PageableDefault(
+                    size = 20,
+                    sort = "createdAt",
+                    direction = Sort.Direction.DESC
+            ) Pageable pageable
+    ) {
+        return ResponseEntity.ok(
+                productService.searchProducts(q, categoryId, maxPrice, pageable)
+        );
     }
 }
