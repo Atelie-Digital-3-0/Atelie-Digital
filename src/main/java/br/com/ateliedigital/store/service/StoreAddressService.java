@@ -5,6 +5,7 @@ import br.com.ateliedigital.store.dto.responses.StoreAddressResponses.ZipCodeLoo
 import br.com.ateliedigital.store.integration.viacep.ViaCepStoreClient;
 import br.com.ateliedigital.store.integration.viacep.ViaCepStoreResponse;
 import br.com.ateliedigital.exceptions.ZipCodeLookupException;
+import br.com.ateliedigital.store.model.AddressModel;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -67,5 +68,38 @@ public class StoreAddressService {
 
     private String formatZipCode(String digits) {
         return digits.substring(0, 5) + "-" + digits.substring(5);
+    }
+
+    public void applyZipCodeLookup(AddressModel address) {
+        String digits = normalizeAndValidateZipCode(address.getZipCode());
+
+        address.setZipCode(formatZipCode(digits));
+
+        try {
+            ViaCepStoreResponse response = viaCepClient.find(digits);
+
+            if (Boolean.TRUE.equals(response.erro())) {
+                throw new VioletedRule("Zip code not found");
+            }
+
+            if (response.logradouro() != null) {
+                address.setStreet(response.logradouro());
+            }
+            if (response.bairro() != null) {
+                address.setNeighborhood(response.bairro());
+            }
+            if (response.localidade() != null) {
+                address.setCity(response.localidade());
+            }
+            if (response.uf() != null) {
+                address.setState(response.uf());
+            }
+            if ((address.getComplement() == null || address.getComplement().isBlank())
+                    && response.complemento() != null) {
+                address.setComplement(response.complemento());
+            }
+        } catch (ZipCodeLookupException exception) {
+            // ViaCEP indisponível: mantém os dados informados no formulário.
+        }
     }
 }

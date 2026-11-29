@@ -94,6 +94,8 @@ public class StoreService {
                 )
         );
 
+        addressService.applyZipCodeLookup(address);
+
         // Persiste primeiro para obter o UUID da loja.
         StoreModel savedStore = storeRepository.save(store);
 
