@@ -364,4 +364,69 @@ public class StoreControllerTest {
 
         verify(storeService).deleteStore(storeId, artisanId);
     }
+
+    @Test
+    void shouldCreateStoreAndReturnCreatedResponseAsClient() throws Exception {
+        MockMultipartFile requestPart = new MockMultipartFile(
+                "request",
+                "",
+                MediaType.APPLICATION_JSON_VALUE,
+                validCreateStoreJson().getBytes(StandardCharsets.UTF_8)
+        );
+
+        MockMultipartFile image = new MockMultipartFile(
+                "image",
+                "store.png",
+                MediaType.IMAGE_PNG_VALUE,
+                new byte[]{1, 2, 3}
+        );
+
+        MockMultipartFile banner = new MockMultipartFile(
+                "banner",
+                "banner.png",
+                MediaType.IMAGE_PNG_VALUE,
+                new byte[]{4, 5, 6}
+        );
+
+        StorePublicResponse response = buildStoreResponse();
+
+        when(storeService.createStore(
+                eq(artisanId),
+                any(CreateStoreRequest.class),
+                any(MultipartFile.class),
+                any(MultipartFile.class)
+        )).thenReturn(response);
+
+        Jwt clientJwt = Jwt.withTokenValue("test-client-token")
+                .header("alg", "none")
+                .subject(artisanId.toString())
+                .build();
+
+        JwtAuthenticationToken clientAuthentication =
+                new JwtAuthenticationToken(
+                        clientJwt,
+                        List.of(new SimpleGrantedAuthority("ROLE_CLIENT"))
+                );
+
+        mockMvc.perform(multipart("/api/stores")
+                        .file(requestPart)
+                        .file(image)
+                        .file(banner)
+                        .principal(clientAuthentication))
+                .andExpect(status().isCreated())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.APPLICATION_JSON
+                ))
+                .andExpect(header().string(
+                        "Location",
+                        containsString(storeId.toString())
+                ));
+
+        verify(storeService).createStore(
+                eq(artisanId),
+                any(CreateStoreRequest.class),
+                any(MultipartFile.class),
+                any(MultipartFile.class)
+        );
+    }
 }

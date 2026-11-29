@@ -29,7 +29,7 @@ public class StoreController {
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasRole('ARTISAN')")
+    @PreAuthorize("hasAnyRole('CLIENT', 'ARTISAN')")
     public ResponseEntity<StorePublicResponse> create(
             JwtAuthenticationToken authentication,
             @Valid @RequestPart("request") CreateStoreRequest request,
