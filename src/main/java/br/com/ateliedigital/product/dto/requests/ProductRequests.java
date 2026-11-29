@@ -2,6 +2,7 @@ package br.com.ateliedigital.product.dto.requests;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.List;
 import java.math.BigDecimal;
@@ -81,9 +82,30 @@ public class ProductRequests {
             String size,
 
             @NotNull(message = "Informe se a variação é a principal")
-            Boolean primary
+            Boolean primary,
 
-    ) {}
+            @Schema(
+                    description = "Índices dos arquivos no array multipart images (começa em 0). Cada arquivo deve pertencer a uma única variação.",
+                    example = "[0, 1]"
+            )
+            List<@NotNull @Min(value = 0, message = "O índice da imagem não pode ser negativo") Integer> imageIndexes
+
+    ) {
+        public ProductVariationRequest(
+                BigDecimal price,
+                BigDecimal weight,
+                BigDecimal length,
+                BigDecimal width,
+                BigDecimal height,
+                String sku,
+                Integer stock,
+                String color,
+                String size,
+                Boolean primary
+        ) {
+            this(price, weight, length, width, height, sku, stock, color, size, primary, List.of());
+        }
+    }
 
     public record UpdateProductVariationRequest(
 

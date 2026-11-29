@@ -4045,15 +4045,22 @@
               ]
             },
             "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Vaso artesanal\",\n  \"description\": \"Vaso decorativo feito à mão.\",\n  \"variations\": [\n    {\n      \"price\": 49.9,\n      \"weight\": 0.5,\n      \"length\": 15,\n      \"width\": 15,\n      \"height\": 20,\n      \"sku\": \"{{product_sku}}\",\n      \"stock\": 10,\n      \"color\": \"Terracota\",\n      \"size\": \"Médio\",\n      \"primary\": true\n    }\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "request",
+                  "value": "{\n  \"name\": \"Vaso artesanal\",\n  \"description\": \"Vaso decorativo feito à mão.\",\n  \"variations\": [\n    {\n      \"price\": 49.9,\n      \"weight\": 0.5,\n      \"length\": 15,\n      \"width\": 15,\n      \"height\": 20,\n      \"sku\": \"{{product_sku}}\",\n      \"stock\": 10,\n      \"color\": \"Terracota\",\n      \"size\": \"Médio\",\n      \"primary\": true,\n      \"imageIndexes\": []\n    }\n  ]\n}",
+                  "type": "text",
+                  "contentType": "application/json"
+                },
+                {
+                  "key": "images",
+                  "type": "file",
+                  "src": []
                 }
-              }
+              ]
             },
-            "description": "Usa SKU único gerado automaticamente para permitir repetir o fluxo."
+            "description": "Usa SKU único gerado automaticamente para permitir repetir o fluxo. Se selecionar arquivos em images, informe em cada variação os índices correspondentes em imageIndexes (começa em zero), por exemplo [0, 1]. Deixe imageIndexes vazio se não enviar imagens."
           }
         },
         {

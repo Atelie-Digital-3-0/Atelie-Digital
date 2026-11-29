@@ -4,6 +4,9 @@ import br.com.ateliedigital.accounts.AccountManagement;
 import br.com.ateliedigital.product.dto.requests.ProductRequests;
 import br.com.ateliedigital.product.dto.responses.ProductResponses;
 import br.com.ateliedigital.product.service.ProductService;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Encoding;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -32,30 +35,6 @@ public class ProductController {
         this.productService = productService;
     }
 
-    @PostMapping("/stores/{storeId}/products")
-    @PreAuthorize("hasRole('ARTISAN')")
-    public ResponseEntity<ProductResponses.ProductResponse> create(
-            JwtAuthenticationToken authentication,
-            @PathVariable UUID storeId,
-            @Valid @RequestBody ProductRequests.CreateProductRequest request
-    ) {
-        UUID artisanId = AccountManagement.keycloakId(authentication);
-
-        ProductResponses.ProductResponse response =
-                productService.createProduct(
-                        artisanId,
-                        storeId,
-                        request
-                );
-
-        URI uri = ServletUriComponentsBuilder.fromCurrentContextPath()
-                .path("/api/products/{productId}")
-                .buildAndExpand(response.id())
-                .toUri();
-
-        return ResponseEntity.created(uri).body(response);
-    }
-
     @PostMapping(
             value = "/stores/{storeId}/products",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE
@@ -64,6 +43,17 @@ public class ProductController {
     public ResponseEntity<ProductResponses.ProductResponse> createWithImages(
             JwtAuthenticationToken authentication,
             @PathVariable UUID storeId,
+            @Parameter(description = "Dados do produto e das variações em JSON. imageIndexes referencia os arquivos do campo images, começando em zero.")
+            @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    required = true,
+                    content = @Content(
+                            mediaType = MediaType.MULTIPART_FORM_DATA_VALUE,
+                            encoding = @Encoding(
+                                    name = "request",
+                                    contentType = MediaType.APPLICATION_JSON_VALUE
+                            )
+                    )
+            )
             @Valid @RequestPart("request")
             ProductRequests.CreateProductRequest request,
             @RequestPart(value = "images", required = false)
