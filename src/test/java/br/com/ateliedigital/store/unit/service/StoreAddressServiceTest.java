@@ -11,6 +11,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import br.com.ateliedigital.store.dto.responses.StoreAddressResponses.ZipCodeLookupResponse;
+import br.com.ateliedigital.store.model.AddressModel;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -167,5 +168,39 @@ public class StoreAddressServiceTest {
         );
 
         verifyNoInteractions(viaCepClient);
+    }
+
+    @Test
+    void shouldFillAddressFromZipCodeAndPreserveNumber() {
+        when(viaCepClient.find("59900000"))
+                .thenReturn(new ViaCepStoreResponse(
+                        "59900-000",
+                        "Rua Principal",
+                        "",
+                        "Centro",
+                        "Pau dos Ferros",
+                        "RN",
+                        false
+                ))
+        ;
+
+        AddressModel address = new AddressModel();
+        address.setZipCode("59900-000");
+        address.setNumber("100");
+        address.setComplement("Próximo à praça");
+
+        addressService.applyZipCodeLookup(address);
+
+        assertAll(
+                () -> assertEquals("59900-000", address.getZipCode()),
+                () -> assertEquals("Rua Principal", address.getStreet()),
+                () -> assertEquals("Centro", address.getNeighborhood()),
+                () -> assertEquals("Pau dos Ferros", address.getCity()),
+                () -> assertEquals("RN", address.getState()),
+                () -> assertEquals("100", address.getNumber()),
+                () -> assertEquals("Próximo à praça", address.getComplement())
+        );
+
+        verify(viaCepClient).find("59900000");
     }
 }
