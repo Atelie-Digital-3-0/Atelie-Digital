@@ -889,6 +889,39 @@ class ProductServiceTest {
     }
 
     @Test
+    void shouldAcceptExactlyMaximumImagesForVariation() {
+        when(productRepository.findActiveById(productId))
+                .thenReturn(Optional.of(product));
+        mockStoreOwnedBy(artisanId);
+        when(variationRepository.findActiveById(variationId))
+                .thenReturn(Optional.of(variation));
+        when(imageRepository.findActiveByVariationId(variationId))
+                .thenReturn(List.of());
+        when(storageService.upload(any(), anyString()))
+                .thenAnswer(invocation -> "products/" + productId + "/" +
+                        ((org.springframework.web.multipart.MultipartFile) invocation.getArgument(0)).getOriginalFilename());
+        when(imageRepository.saveAll(anyList()))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(imageMapper.toResponse(any(ProductImageModel.class)))
+                .thenAnswer(invocation -> new ProductResponses.ProductImageResponse(
+                        UUID.randomUUID(), "http://localhost/image", 0, null));
+
+        List<org.springframework.web.multipart.MultipartFile> images = java.util.stream.IntStream
+                .range(0, ProductService.MAX_IMAGES_PER_VARIATION)
+                .mapToObj(index -> (org.springframework.web.multipart.MultipartFile) new MockMultipartFile(
+                        "images", "image-" + index + ".png", MediaType.IMAGE_PNG_VALUE,
+                        new byte[]{1, 2, 3}))
+                .toList();
+
+        List<ProductResponses.ProductImageResponse> result = productService.addImages(
+                artisanId, productId, variationId, images);
+
+        assertEquals(ProductService.MAX_IMAGES_PER_VARIATION, result.size());
+        verify(storageService, times(ProductService.MAX_IMAGES_PER_VARIATION))
+                .upload(any(), anyString());
+    }
+
+    @Test
     void shouldRejectUploadWhenVariationExceedsImageLimit() {
         when(productRepository.findActiveById(productId))
                 .thenReturn(Optional.of(product));
