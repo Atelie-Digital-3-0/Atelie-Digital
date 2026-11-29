@@ -3,6 +3,7 @@ package br.com.ateliedigital.accounts.integration.audit;
 import br.com.ateliedigital.accounts.dto.AccountRequests.CompleteAccountRequest;
 import br.com.ateliedigital.accounts.dto.AddressRequests.AddressRequest;
 import br.com.ateliedigital.accounts.service.AccountService;
+import br.com.ateliedigital.audit.cleanup.AuditCleanupService;
 import br.com.ateliedigital.outbox.worker.OutboxEventProcessor;
 import br.com.ateliedigital.support.PostgresIntegrationTest;
 import br.com.ateliedigital.support.TestUser;
@@ -50,6 +51,7 @@ class AuditDeliveryIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Autowired AccountService accountService;
+    @Autowired AuditCleanupService cleanup;
     @Autowired OutboxEventProcessor processor;
     @Autowired RabbitAdmin rabbitAdmin;
     @Autowired RabbitTemplate rabbitTemplate;
@@ -89,6 +91,11 @@ class AuditDeliveryIntegrationTest extends PostgresIntegrationTest {
         JsonNode log = objectMapper.readTree(message.getBody());
         assertEquals("INSERT", log.get("action").asString());
         assertEquals(message.getMessageProperties().getMessageId(), log.get("log_id").asString());
+
+        // Entregue, o log deixa de existir nesta aplicacao.
+        cleanup.purgeDelivered();
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM integration.outbox_event WHERE aggregate_id = ?",
+                Long.class, accountId));
     }
 
     /** A fila tambem recebe logs pendentes de outros testes: procura o da conta informada. */

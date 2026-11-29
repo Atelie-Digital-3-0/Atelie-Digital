@@ -71,7 +71,7 @@ public class AccountService {
             throw exception;
         }
 
-        // Cobre as falhas posteriores, inclusive no commit (historico do Envers e outbox).
+        // Cobre as falhas posteriores, inclusive no commit (inclusive na gravacao da outbox).
         onRollback(() -> keycloakAdminClient.deleteUser(keycloakId));
 
         return mapper.toResponse(saved);

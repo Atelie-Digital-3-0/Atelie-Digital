@@ -8,6 +8,7 @@ import br.com.ateliedigital.accounts.dto.AccountResponses.AccountResponse;
 import br.com.ateliedigital.accounts.dto.AddressRequests.AddressRequest;
 import br.com.ateliedigital.accounts.service.AccountService;
 import br.com.ateliedigital.accounts.service.AddressService;
+import br.com.ateliedigital.audit.cleanup.AuditCleanupService;
 import br.com.ateliedigital.outbox.worker.OutboxEventProcessor;
 import br.com.ateliedigital.support.PostgresIntegrationTest;
 import br.com.ateliedigital.support.TestUser;
@@ -29,7 +30,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Auditoria de accounts contra um Postgres real: outbox, historico do Envers e reversao no Keycloak. */
+/** Auditoria de accounts contra um Postgres real: outbox, limpeza e reversao no Keycloak. */
 class AccountAuditIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired AccountService accountService;
@@ -39,6 +40,7 @@ class AccountAuditIntegrationTest extends PostgresIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper objectMapper;
     @Autowired TransactionTemplate transaction;
+    @Autowired AuditCleanupService cleanup;
 
     @AfterEach
     void clearAuthentication() {
@@ -61,19 +63,27 @@ class AccountAuditIntegrationTest extends PostgresIntegrationTest {
         assertEquals(account.id().toString(), log.get("resource_id").asString());
         assertEquals(user.keycloakId().toString(), log.get("actor").get("user_id").asString());
         assertTrue(log.get("timestamp").asString().matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z"));
-        assertTrue(log.get("changes").isEmpty());
+        JsonNode values = log.get("changes");
+        assertEquals(List.of("keycloak_id", "first_name", "last_name", "cellphone", "date_of_birth", "cpf", "email",
+                "bio").stream().sorted().toList(), values.propertyNames().stream().sorted().toList());
+        assertInserted(values, "keycloak_id", user.keycloakId().toString());
+        assertInserted(values, "first_name", "Maria");
+        assertInserted(values, "date_of_birth", "1990-05-20");
+        assertInserted(values, "email", user.email());
+        assertTrue(values.get("cpf").get("new_value").asString().matches("\\*{3}\\.\\d{3}\\.\\d{3}-\\*{2}"));
 
         UUID addressId = account.addresses().get(0).id();
-        assertEquals("INSERT", single(addressId).get("action").asString());
-
-        assertEquals(user.keycloakId().toString(), jdbc.queryForObject("""
-                SELECT r.actor_id FROM audit.accounts_aud a JOIN audit.revinfo r ON r.rev = a.rev WHERE a.id = ?
-                """, String.class, account.id()));
-        assertEquals(1, count("SELECT count(*) FROM audit.addresses_aud WHERE id = ? AND revtype = 0", addressId));
+        JsonNode addressLog = single(addressId);
+        assertEquals("INSERT", addressLog.get("action").asString());
+        assertInserted(addressLog.get("changes"), "account_id", account.id().toString());
+        assertInserted(addressLog.get("changes"), "street", "Rua A");
+        assertInserted(addressLog.get("changes"), "is_main", "true");
+        // Campos vazios nao entram no log.
+        assertFalse(addressLog.get("changes").has("complement"));
     }
 
     @Test
-    void cpfChangeIsMaskedInTheLogAndAbsentFromHistory() {
+    void cpfIsMaskedInEveryLog() {
         TestUser user = TestUser.random();
         AccountResponse account = accountService.completeCurrent(user.token(), complete("12345678901", "Rua A"));
         String newCpf = "98765432100";
@@ -82,6 +92,7 @@ class AccountAuditIntegrationTest extends PostgresIntegrationTest {
 
         List<JsonNode> logs = logs(account.id());
         assertEquals(2, logs.size());
+        assertInserted(logs.get(0).get("changes"), "cpf", "***.456.789-**");
         JsonNode changes = logs.get(1).get("changes");
         assertEquals("***.456.789-**", changes.get("cpf").get("old_value").asString());
         assertEquals("***.654.321-**", changes.get("cpf").get("new_value").asString());
@@ -89,9 +100,6 @@ class AccountAuditIntegrationTest extends PostgresIntegrationTest {
         assertEquals(0, count("""
                 SELECT count(*) FROM integration.outbox_event
                 WHERE payload::text LIKE '%12345678901%' OR payload::text LIKE '%98765432100%'
-                """));
-        assertEquals(0, count("""
-                SELECT count(*) FROM information_schema.columns WHERE table_schema = 'audit' AND column_name = 'cpf'
                 """));
     }
 
@@ -124,9 +132,14 @@ class AccountAuditIntegrationTest extends PostgresIntegrationTest {
         assertEquals(List.of("INSERT", "UPDATE", "UPDATE"), actions(first));
         assertEquals("false", logs(first).get(1).get("changes").get("is_main").get("new_value").asString());
         assertEquals(List.of("INSERT", "DELETE"), actions(second));
-        // Exclusao guarda os dados do registro no historico.
-        assertEquals("Rua B", jdbc.queryForObject(
-                "SELECT street FROM audit.addresses_aud WHERE id = ? AND revtype = 2", String.class, second));
+        // A exclusao leva os valores do registro excluido.
+        JsonNode deleted = logs(second).get(1).get("changes");
+        assertEquals(List.of("account_id", "zip_code", "street", "number", "neighborhood", "city", "state", "is_main")
+                .stream().sorted().toList(), deleted.propertyNames().stream().sorted().toList());
+        assertDeleted(deleted, "account_id", account.id().toString());
+        assertDeleted(deleted, "street", "Rua B");
+        assertDeleted(deleted, "zip_code", "01001000");
+        assertDeleted(deleted, "is_main", "true");
     }
 
     @Test
@@ -166,7 +179,6 @@ class AccountAuditIntegrationTest extends PostgresIntegrationTest {
         AccountResponse account = accountService.completeCurrent(existing.token(), complete(existing.cpf(), "Rua A"));
         when(keycloak.grantArtisanRole(existing.keycloakId())).thenReturn(true);
         long logsBefore = count("SELECT count(*) FROM integration.outbox_event");
-        long revisionsBefore = count("SELECT count(*) FROM audit.revinfo");
 
         transaction.executeWithoutResult(status -> {
             accountService.create(new CreateAccountRequest("Maria", "Silva", "11999999999",
@@ -178,7 +190,6 @@ class AccountAuditIntegrationTest extends PostgresIntegrationTest {
         });
 
         assertEquals(logsBefore, count("SELECT count(*) FROM integration.outbox_event"));
-        assertEquals(revisionsBefore, count("SELECT count(*) FROM audit.revinfo"));
         assertEquals(1, logs(account.id()).size());
         verify(keycloak).deleteUser(created.keycloakId());
         verify(keycloak).updateEmail(existing.keycloakId(), existing.email());
@@ -196,6 +207,52 @@ class AccountAuditIntegrationTest extends PostgresIntegrationTest {
                 SELECT count(*) FROM integration.outbox_event
                 WHERE aggregate_id = ? AND status = 'PENDING' AND attempts = 0
                 """, account.id()));
+    }
+
+    @Test
+    void cleanupRemovesOnlyDeliveredLogs() {
+        TestUser user = TestUser.random();
+        AccountResponse account = accountService.completeCurrent(user.token(), complete(user.cpf(), "Rua A"));
+        UUID addressId = account.addresses().get(0).id();
+        deliver(addressId);
+
+        cleanup.purgeDelivered();
+
+        assertEquals(List.of(), actions(addressId));
+        assertEquals(List.of("INSERT"), actions(account.id()), "the pending log remains");
+        assertEquals(1, count("SELECT count(*) FROM accounts.accounts WHERE id = ?", account.id()));
+    }
+
+    @Test
+    void cleanupDoesNotRemoveEventsOfOtherModules() {
+        UUID aggregateId = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO integration.outbox_event (id, aggregate_type, aggregate_id, event_type, payload,
+                                                      status, processed_at)
+                VALUES (gen_random_uuid(), 'store', ?, 'OTHER_EVENT', '{}', 'PROCESSED', now() - interval '1 day')
+                """, aggregateId);
+
+        cleanup.purgeDelivered();
+
+        assertEquals(1, count("SELECT count(*) FROM integration.outbox_event WHERE aggregate_id = ?", aggregateId));
+        jdbc.update("DELETE FROM integration.outbox_event WHERE aggregate_id = ?", aggregateId);
+    }
+
+    private void deliver(UUID resourceId) {
+        jdbc.update("""
+                UPDATE integration.outbox_event SET status = 'PROCESSED', processed_at = now()
+                WHERE aggregate_id = ?
+                """, resourceId);
+    }
+
+    private static void assertInserted(JsonNode changes, String field, String value) {
+        assertTrue(changes.get(field).get("old_value").isNull(), field);
+        assertEquals(value, changes.get(field).get("new_value").asString(), field);
+    }
+
+    private static void assertDeleted(JsonNode changes, String field, String value) {
+        assertEquals(value, changes.get(field).get("old_value").asString(), field);
+        assertTrue(changes.get(field).get("new_value").isNull(), field);
     }
 
     private JsonNode single(UUID resourceId) {
