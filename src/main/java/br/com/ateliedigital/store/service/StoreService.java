@@ -343,6 +343,15 @@ public class StoreService {
                 }
         );
     }
-
+    @Transactional(readOnly = true)
+    public List<StoreResponses.CategoryResponse> getCategories() {
+        return categoryRepository.findAllByOrderByNameAsc()
+                .stream()
+                .map(category -> new StoreResponses.CategoryResponse(
+                        category.getId(),
+                        category.getName()
+                ))
+                .toList();
+    }
 
 }

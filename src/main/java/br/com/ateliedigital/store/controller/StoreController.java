@@ -3,7 +3,7 @@ package br.com.ateliedigital.store.controller;
 import br.com.ateliedigital.accounts.AccountManagement;
 import br.com.ateliedigital.store.dto.requests.StoreRequests.CreateStoreRequest;
 import br.com.ateliedigital.store.dto.requests.StoreRequests.UpdateStoreRequest;
-import br.com.ateliedigital.store.dto.responses.StoreResponses.StorePublicResponse;
+import br.com.ateliedigital.store.dto.responses.StoreResponses;
 import br.com.ateliedigital.store.service.StoreService;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
@@ -15,6 +15,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
+import java.util.List;
 import java.util.UUID;
 
 
@@ -30,7 +31,7 @@ public class StoreController {
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAnyRole('CLIENT', 'ARTISAN')")
-    public ResponseEntity<StorePublicResponse> create(
+    public ResponseEntity<StoreResponses.StorePublicResponse> create(
             JwtAuthenticationToken authentication,
             @Valid @RequestPart("request") CreateStoreRequest request,
             @RequestPart("image") MultipartFile image,
@@ -38,7 +39,7 @@ public class StoreController {
     ) {
         UUID artisanId = AccountManagement.keycloakId(authentication);
 
-        StorePublicResponse response =
+        StoreResponses.StorePublicResponse response =
                 storeService.createStore(
                         artisanId,
                         request,
@@ -55,7 +56,7 @@ public class StoreController {
     }
 
     @GetMapping("/{storeId}")
-    public ResponseEntity<StorePublicResponse> getById(
+    public ResponseEntity<StoreResponses.StorePublicResponse> getById(
             @PathVariable UUID storeId
     ) {
         return ResponseEntity.ok(storeService.getStoreById(storeId));
@@ -63,7 +64,7 @@ public class StoreController {
 
     @GetMapping("/me")
     @PreAuthorize("hasRole('ARTISAN')")
-    public ResponseEntity<StorePublicResponse> getMyStore(
+    public ResponseEntity<StoreResponses.StorePublicResponse> getMyStore(
             JwtAuthenticationToken authentication
     ) {
         UUID artisanId = AccountManagement.keycloakId(authentication);
@@ -76,7 +77,7 @@ public class StoreController {
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE
     )
     @PreAuthorize("hasRole('ARTISAN')")
-    public ResponseEntity<StorePublicResponse> update(
+    public ResponseEntity<StoreResponses.StorePublicResponse> update(
             JwtAuthenticationToken authentication,
             @PathVariable UUID storeId,
             @Valid @RequestPart("request") UpdateStoreRequest request,
@@ -85,7 +86,7 @@ public class StoreController {
     ) {
         UUID artisanId = AccountManagement.keycloakId(authentication);
 
-        StorePublicResponse response =
+        StoreResponses.StorePublicResponse response =
                 storeService.updateStore(
                         storeId,
                         artisanId,
@@ -108,5 +109,10 @@ public class StoreController {
         storeService.deleteStore(storeId, artisanId);
 
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/categories")
+    public ResponseEntity<List<StoreResponses.CategoryResponse>> getCategories() {
+        return ResponseEntity.ok(storeService.getCategories());
     }
 }
