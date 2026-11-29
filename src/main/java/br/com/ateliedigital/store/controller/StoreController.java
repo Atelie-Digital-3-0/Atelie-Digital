@@ -5,6 +5,9 @@ import br.com.ateliedigital.store.dto.requests.StoreRequests.CreateStoreRequest;
 import br.com.ateliedigital.store.dto.requests.StoreRequests.UpdateStoreRequest;
 import br.com.ateliedigital.store.dto.responses.StoreResponses;
 import br.com.ateliedigital.store.service.StoreService;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Encoding;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -33,6 +36,19 @@ public class StoreController {
     @PreAuthorize("hasAnyRole('CLIENT', 'ARTISAN')")
     public ResponseEntity<StoreResponses.StorePublicResponse> create(
             JwtAuthenticationToken authentication,
+            @Parameter(
+                    description = "Dados da loja em JSON"
+            )
+            @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    required = true,
+                    content = @Content(
+                            mediaType = MediaType.MULTIPART_FORM_DATA_VALUE,
+                            encoding = @Encoding(
+                                    name = "request",
+                                    contentType = MediaType.APPLICATION_JSON_VALUE
+                            )
+                    )
+            )
             @Valid @RequestPart("request") CreateStoreRequest request,
             @RequestPart("image") MultipartFile image,
             @RequestPart("banner") MultipartFile banner
