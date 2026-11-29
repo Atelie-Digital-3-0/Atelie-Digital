@@ -119,15 +119,29 @@ public class ProductController {
     }
 
     @PatchMapping(
-            "/products/{productId}/variations/{variationId}"
+            value = "/products/{productId}/variations/{variationId}",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE
     )
     @PreAuthorize("hasRole('ARTISAN')")
     public ResponseEntity<ProductResponses.ProductResponse> updateVariation(
             JwtAuthenticationToken authentication,
             @PathVariable UUID productId,
             @PathVariable UUID variationId,
-            @Valid @RequestBody
-            ProductRequests.UpdateProductVariationRequest request
+            @Parameter(description = "Campos alterados da variação em JSON. Se images for enviado, substitui as imagens atuais dessa variação.")
+            @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    required = true,
+                    content = @Content(
+                            mediaType = MediaType.MULTIPART_FORM_DATA_VALUE,
+                            encoding = @Encoding(
+                                    name = "request",
+                                    contentType = MediaType.APPLICATION_JSON_VALUE
+                            )
+                    )
+            )
+            @Valid @RequestPart("request")
+            ProductRequests.UpdateProductVariationRequest request,
+            @RequestPart(value = "images", required = false)
+            List<MultipartFile> images
     ) {
         UUID artisanId = AccountManagement.keycloakId(authentication);
 
@@ -136,7 +150,8 @@ public class ProductController {
                         artisanId,
                         productId,
                         variationId,
-                        request
+                        request,
+                        images
                 )
         );
     }

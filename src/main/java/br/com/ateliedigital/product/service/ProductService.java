@@ -260,6 +260,26 @@ public class ProductService {
             UUID variationId,
             ProductRequests.UpdateProductVariationRequest request
     ) {
+        return updateVariation(
+                artisanId,
+                productId,
+                variationId,
+                request,
+                null
+        );
+    }
+
+    /**
+     * Partially updates a variation and replaces its images when files are supplied.
+     */
+    @Transactional
+    public ProductResponses.ProductResponse updateVariation(
+            UUID artisanId,
+            UUID productId,
+            UUID variationId,
+            ProductRequests.UpdateProductVariationRequest request,
+            List<MultipartFile> replacementImages
+    ) {
         ProductModel product = findActiveProduct(productId);
         validateProductOwnership(product, artisanId);
 
@@ -299,7 +319,55 @@ public class ProductService {
 
         variationRepository.save(variation);
 
+        replaceImagesIfProvided(
+                artisanId,
+                productId,
+                variationId,
+                replacementImages
+        );
+
         return toResponse(product);
+    }
+
+    private void replaceImagesIfProvided(
+            UUID artisanId,
+            UUID productId,
+            UUID variationId,
+            List<MultipartFile> replacementImages
+    ) {
+        if (replacementImages == null || replacementImages.isEmpty()) {
+            return;
+        }
+
+        List<MultipartFile> selectedImages = replacementImages.stream()
+                .filter(image -> image != null && !image.isEmpty())
+                .toList();
+        if (selectedImages.isEmpty()) {
+            return;
+        }
+
+        if (selectedImages.size() > MAX_IMAGES_PER_VARIATION) {
+            throw new VioletedRule(
+                    "A product variation can have at most "
+                            + MAX_IMAGES_PER_VARIATION
+                            + " images"
+            );
+        }
+
+        List<ProductImageModel> currentImages =
+                imageRepository.findActiveByVariationId(variationId);
+        for (ProductImageModel image : currentImages) {
+            image.setDeleted(true);
+            enqueueObjectDeletion(image.getStorageKey(), productId);
+        }
+        imageRepository.saveAll(currentImages);
+
+        addImages(
+                artisanId,
+                productId,
+                variationId,
+                selectedImages
+        );
     }
 
     /**
