@@ -33,13 +33,13 @@ public class OutboxService {
     }
 
     @Transactional
-    public void markFailed(UUID eventId, String error) {
+    public void markFailed(UUID eventId, String error, boolean retryUntilDelivered) {
         OutboxEvent event = findEvent(eventId);
 
         event.setLockedUntil(null);
         event.setLastError(truncateError(error));
 
-        if (event.getAttempts() >= event.getMaxAttempts()) {
+        if (!retryUntilDelivered && event.getAttempts() >= event.getMaxAttempts()) {
             event.setStatus(OutboxStatus.DEAD);
             return;
         }

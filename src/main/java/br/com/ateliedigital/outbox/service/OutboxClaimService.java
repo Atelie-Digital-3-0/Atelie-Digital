@@ -8,6 +8,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 //o mecanismo de reserva.
@@ -22,11 +24,14 @@ public class OutboxClaimService {
     }
 
     @Transactional
-    public Optional<ClaimedEvent> claimNext() {
+    public Optional<ClaimedEvent> claimNext(Collection<String> pausedTypes) {
 
         Instant now = Instant.now();
 
-        return repository.findClaimable(now, 1)
+        // "NOT IN" exige ao menos um valor; nenhum evento tem tipo vazio.
+        Collection<String> excluded = pausedTypes.isEmpty() ? List.of("") : pausedTypes;
+
+        return repository.findClaimable(now, 1, excluded)
                 .stream()
                 .findFirst()
                 .map(this::claim);

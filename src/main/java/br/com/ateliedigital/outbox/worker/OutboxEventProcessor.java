@@ -54,9 +54,14 @@ public class OutboxEventProcessor {
     )
     public void processPending() {
 
+        List<String> pausedTypes = handlers.values().stream()
+                .filter(handler -> !handler.isEnabled())
+                .map(OutboxEventHandler::eventType)
+                .toList();
+
         for (int i = 0; i < MAX_EVENTS_PER_RUN; i++) {
 
-            Optional<ClaimedEvent> claimed = claimService.claimNext();
+            Optional<ClaimedEvent> claimed = claimService.claimNext(pausedTypes);
 
             if (claimed.isEmpty()) {
                 return;
@@ -104,7 +109,9 @@ public class OutboxEventProcessor {
     private void recordFailure(ClaimedEvent event, Exception cause) {
 
         try {
-            outboxService.markFailed(event.id(), cause.getMessage());
+            OutboxEventHandler handler = handlers.get(event.eventType());
+            outboxService.markFailed(event.id(), cause.getMessage(),
+                    handler != null && handler.retryUntilDelivered());
 
         } catch (Exception exception) {
 
