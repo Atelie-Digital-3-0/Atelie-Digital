@@ -47,10 +47,12 @@ public class StoreModel {
     private String banner;
 
     @OneToOne(
-            mappedBy = "store",
+            fetch = FetchType.LAZY,
             cascade = CascadeType.ALL,
-            orphanRemoval = true
+            orphanRemoval = true,
+            optional = false
     )
+    @JoinColumn(name = "address_id", nullable = false, unique = true)
     private AddressModel address;
 
     @CreationTimestamp
