@@ -526,6 +526,83 @@ class ProductServiceTest {
     }
 
     @Test
+    void shouldReplaceVariationImagesWhenUpdatingVariation() {
+        ProductRequests.UpdateProductVariationRequest request =
+                new ProductRequests.UpdateProductVariationRequest(
+                        new BigDecimal("75.00"),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null
+                );
+        MockMultipartFile replacement = new MockMultipartFile(
+                "images",
+                "vaso-atualizado.png",
+                MediaType.IMAGE_PNG_VALUE,
+                new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47}
+        );
+        ProductImageModel oldImage = new ProductImageModel();
+        oldImage.setId(UUID.randomUUID());
+        oldImage.setStorageKey("products/old-image.png");
+        ProductImageModel newImage = new ProductImageModel();
+        newImage.setId(UUID.randomUUID());
+        ProductResponses.ProductImageResponse newImageResponse =
+                new ProductResponses.ProductImageResponse(
+                        newImage.getId(),
+                        "http://localhost/new-image.png",
+                        0,
+                        null
+                );
+
+        when(productRepository.findActiveById(productId))
+                .thenReturn(Optional.of(product));
+        mockStoreOwnedBy(artisanId);
+        when(variationRepository.findActiveById(variationId))
+                .thenReturn(Optional.of(variation));
+        when(imageRepository.findActiveByVariationId(variationId))
+                .thenReturn(List.of(oldImage), List.of(), List.of(newImage));
+        when(storageService.upload(
+                replacement,
+                "products/" + productId + "/variations/" + variationId
+        )).thenReturn("products/new-image.png");
+        when(imageRepository.saveAll(anyList()))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(productMapper.toResponse(product)).thenReturn(response);
+        when(variationRepository.findActiveByProductId(productId))
+                .thenReturn(List.of(variation));
+        when(variationMapper.toResponse(variation))
+                .thenReturn(variationResponse);
+        when(imageMapper.toResponse(any(ProductImageModel.class)))
+                .thenReturn(newImageResponse);
+
+        ProductResponses.ProductResponse updated =
+                productService.updateVariation(
+                        artisanId,
+                        productId,
+                        variationId,
+                        request,
+                        List.of(replacement)
+                );
+
+        assertNotNull(updated);
+        assertTrue(oldImage.isDeleted());
+        verify(variationMapper).updateEntity(request, variation);
+        verify(storageService).upload(eq(replacement), anyString());
+        verify(outboxManagement).enqueue(
+                eq("PRODUCT"),
+                eq(productId),
+                eq(StorageObjectDeletionHandler.EVENT_TYPE),
+                eq(new StorageObjectDeletionPayload("products/old-image.png"))
+        );
+        verify(imageRepository, times(2)).saveAll(anyList());
+    }
+
+    @Test
     void shouldRejectVariationUpdateWhenVariationBelongsToAnotherProduct() {
         UUID anotherProductId = UUID.randomUUID();
 

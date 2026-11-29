@@ -273,6 +273,23 @@ class ProductControllerTest {
     @Test
     void shouldPatchProductVariation() throws Exception {
         UUID storeId = UUID.randomUUID();
+        MockMultipartFile requestPart = new MockMultipartFile(
+                "request",
+                "",
+                MediaType.APPLICATION_JSON_VALUE,
+                """
+                        {
+                          "price": 75.00,
+                          "stock": 20
+                        }
+                        """.getBytes(StandardCharsets.UTF_8)
+        );
+        MockMultipartFile image = new MockMultipartFile(
+                "images",
+                "vaso-atualizado.png",
+                MediaType.IMAGE_PNG_VALUE,
+                new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47}
+        );
         ProductResponses.ProductResponse response =
                 new ProductResponses.ProductResponse(
                         productId,
@@ -288,21 +305,21 @@ class ProductControllerTest {
                 eq(artisanId),
                 eq(productId),
                 eq(variationId),
-                any(ProductRequests.UpdateProductVariationRequest.class)
+                any(ProductRequests.UpdateProductVariationRequest.class),
+                anyList()
         )).thenReturn(response);
 
-        mockMvc.perform(patch(
+        mockMvc.perform(multipart(
                         "/api/products/{productId}/variations/{variationId}",
                         productId,
                         variationId
                 )
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "price": 75.00,
-                                  "stock": 20
-                                }
-                                """)
+                        .file(requestPart)
+                        .file(image)
+                        .with(request -> {
+                            request.setMethod("PATCH");
+                            return request;
+                        })
                         .principal(authentication))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(productId.toString()));
@@ -311,7 +328,8 @@ class ProductControllerTest {
                 eq(artisanId),
                 eq(productId),
                 eq(variationId),
-                any(ProductRequests.UpdateProductVariationRequest.class)
+                any(ProductRequests.UpdateProductVariationRequest.class),
+                anyList()
         );
     }
 
