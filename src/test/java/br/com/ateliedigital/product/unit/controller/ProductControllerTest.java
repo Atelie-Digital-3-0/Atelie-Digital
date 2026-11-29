@@ -137,6 +137,22 @@ class ProductControllerTest {
     }
 
     @Test
+    void shouldDeleteOnlyOneProductVariation() throws Exception {
+        mockMvc.perform(delete(
+                        "/api/products/{productId}/variations/{variationId}",
+                        productId,
+                        variationId
+                ).principal(authentication))
+                .andExpect(status().isNoContent());
+
+        verify(productService).deleteVariation(
+                artisanId,
+                productId,
+                variationId
+        );
+    }
+
+    @Test
     void shouldCreateProductWithImagesInOneMultipartRequest() throws Exception {
         UUID storeId = UUID.randomUUID();
 

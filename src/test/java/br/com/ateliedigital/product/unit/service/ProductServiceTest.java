@@ -692,6 +692,68 @@ class ProductServiceTest {
     }
 
     @Test
+    void shouldDeleteVariationAndPromoteAnotherPrimary() {
+        ProductVariationModel nextVariation = new ProductVariationModel();
+        nextVariation.setId(UUID.randomUUID());
+        nextVariation.setProduct(product);
+        nextVariation.setPrimary(false);
+
+        ProductImageModel image = new ProductImageModel();
+        image.setVariation(variation);
+        image.setStorageKey("products/" + productId
+                + "/variations/" + variationId + "/image.png");
+
+        when(productRepository.findActiveById(productId))
+                .thenReturn(Optional.of(product));
+        mockStoreOwnedBy(artisanId);
+        when(variationRepository.findActiveById(variationId))
+                .thenReturn(Optional.of(variation));
+        when(variationRepository.findActiveByProductId(productId))
+                .thenReturn(List.of(variation, nextVariation));
+        when(imageRepository.findActiveByVariationId(variationId))
+                .thenReturn(List.of(image));
+
+        productService.deleteVariation(artisanId, productId, variationId);
+
+        assertTrue(variation.isDeleted());
+        assertTrue(image.isDeleted());
+        assertTrue(nextVariation.isPrimary());
+        verify(variationRepository).save(nextVariation);
+        verify(variationRepository).save(variation);
+        verify(imageRepository).saveAll(List.of(image));
+        verify(outboxManagement).enqueue(
+                eq("PRODUCT"),
+                eq(productId),
+                eq(StorageObjectDeletionHandler.EVENT_TYPE),
+                eq(new StorageObjectDeletionPayload(image.getStorageKey()))
+        );
+    }
+
+    @Test
+    void shouldRejectDeletingTheLastActiveVariation() {
+        when(productRepository.findActiveById(productId))
+                .thenReturn(Optional.of(product));
+        mockStoreOwnedBy(artisanId);
+        when(variationRepository.findActiveById(variationId))
+                .thenReturn(Optional.of(variation));
+        when(variationRepository.findActiveByProductId(productId))
+                .thenReturn(List.of(variation));
+
+        assertThrows(
+                VioletedRule.class,
+                () -> productService.deleteVariation(
+                        artisanId,
+                        productId,
+                        variationId
+                )
+        );
+
+        assertFalse(variation.isDeleted());
+        verifyNoInteractions(imageRepository);
+        verify(variationRepository, never()).save(any());
+    }
+
+    @Test
     void shouldRejectDeletionWhenRequesterIsNotOwner() {
         when(productRepository.findActiveById(productId))
                 .thenReturn(Optional.of(product));
