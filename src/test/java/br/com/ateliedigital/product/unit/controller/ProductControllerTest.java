@@ -30,6 +30,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -228,6 +229,90 @@ class ProductControllerTest {
                 .andExpect(jsonPath("$.variations").isArray());
 
         verify(productService).getProductById(productId);
+    }
+
+    @Test
+    void shouldPatchProductDetails() throws Exception {
+        UUID storeId = UUID.randomUUID();
+        ProductResponses.ProductResponse response =
+                new ProductResponses.ProductResponse(
+                        productId,
+                        storeId,
+                        "Vaso atualizado",
+                        "Nova descrição",
+                        List.of(),
+                        null,
+                        null
+                );
+
+        when(productService.updateProduct(
+                eq(artisanId),
+                eq(productId),
+                any(ProductRequests.UpdateProductRequest.class)
+        )).thenReturn(response);
+
+        mockMvc.perform(patch("/api/products/{productId}", productId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Vaso atualizado",
+                                  "description": "Nova descrição"
+                                }
+                                """)
+                        .principal(authentication))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Vaso atualizado"));
+
+        verify(productService).updateProduct(
+                eq(artisanId),
+                eq(productId),
+                any(ProductRequests.UpdateProductRequest.class)
+        );
+    }
+
+    @Test
+    void shouldPatchProductVariation() throws Exception {
+        UUID storeId = UUID.randomUUID();
+        ProductResponses.ProductResponse response =
+                new ProductResponses.ProductResponse(
+                        productId,
+                        storeId,
+                        "Vaso artesanal",
+                        "Vaso produzido manualmente",
+                        List.of(),
+                        null,
+                        null
+                );
+
+        when(productService.updateVariation(
+                eq(artisanId),
+                eq(productId),
+                eq(variationId),
+                any(ProductRequests.UpdateProductVariationRequest.class)
+        )).thenReturn(response);
+
+        mockMvc.perform(patch(
+                        "/api/products/{productId}/variations/{variationId}",
+                        productId,
+                        variationId
+                )
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "price": 75.00,
+                                  "stock": 20
+                                }
+                                """)
+                        .principal(authentication))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(productId.toString()));
+
+        verify(productService).updateVariation(
+                eq(artisanId),
+                eq(productId),
+                eq(variationId),
+                any(ProductRequests.UpdateProductVariationRequest.class)
+        );
     }
 
     @Test
