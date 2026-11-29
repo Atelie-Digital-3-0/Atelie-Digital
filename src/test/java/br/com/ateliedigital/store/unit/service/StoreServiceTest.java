@@ -30,6 +30,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import org.springframework.security.access.AccessDeniedException;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -603,5 +604,23 @@ public class StoreServiceTest {
                         null
                 )
         );
+    }
+
+    @Test
+    void shouldListStoreCategories() {
+        CategoryModel anotherCategory = new CategoryModel();
+        anotherCategory.setId(UUID.randomUUID());
+        anotherCategory.setName("Cerâmica");
+
+        when(categoryRepository.findAllByOrderByNameAsc())
+                .thenReturn(List.of(category, anotherCategory));
+
+        List<StoreResponses.CategoryResponse> result =
+                storeService.getCategories();
+
+        assertEquals(2, result.size());
+        assertEquals(categoryId, result.getFirst().id());
+        assertEquals("Artesanato", result.getFirst().name());
+        verify(categoryRepository).findAllByOrderByNameAsc();
     }
 }

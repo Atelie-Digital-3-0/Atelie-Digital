@@ -5,6 +5,7 @@ import br.com.ateliedigital.store.controller.StoreController;
 import br.com.ateliedigital.store.dto.requests.StoreRequests.CreateStoreRequest;
 import br.com.ateliedigital.store.dto.requests.StoreRequests.UpdateStoreRequest;
 import br.com.ateliedigital.store.dto.responses.StoreAddressResponses.AddressResponse;
+import br.com.ateliedigital.store.dto.responses.StoreResponses;
 import br.com.ateliedigital.store.dto.responses.StoreResponses.CategoryResponse;
 import br.com.ateliedigital.store.dto.responses.StoreResponses.StorePublicResponse;
 import br.com.ateliedigital.store.service.StoreService;
@@ -12,7 +13,9 @@ import br.com.ateliedigital.store.service.StoreService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -30,6 +33,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -428,5 +432,20 @@ public class StoreControllerTest {
                 any(MultipartFile.class),
                 any(MultipartFile.class)
         );
+    }
+
+    @Test
+    void shouldListStoreCategories() {
+        StoreResponses.CategoryResponse category =
+                new StoreResponses.CategoryResponse(categoryId, "Artesanato");
+
+        when(storeService.getCategories()).thenReturn(List.of(category));
+
+        ResponseEntity<List<StoreResponses.CategoryResponse>> result =
+                new StoreController(storeService).getCategories();
+
+        assertEquals(HttpStatus.OK, result.getStatusCode());
+        assertEquals(categoryId, result.getBody().getFirst().id());
+        verify(storeService).getCategories();
     }
 }
