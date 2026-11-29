@@ -3,6 +3,7 @@ package br.com.ateliedigital.store.unit.service;
 import br.com.ateliedigital.exceptions.ResourceNotFoundException;
 import br.com.ateliedigital.exceptions.VioletedRule;
 import br.com.ateliedigital.outbox.OutboxManagement;
+import br.com.ateliedigital.store.audit.StoreAuditTrail;
 import br.com.ateliedigital.store.dto.requests.StoreAddressRequests;
 import br.com.ateliedigital.store.dto.requests.StoreRequests;
 import br.com.ateliedigital.store.dto.responses.StoreResponses;
@@ -66,6 +67,9 @@ public class StoreServiceTest {
 
     @Mock
     private OutboxManagement outboxManagement;
+
+    @Mock
+    private StoreAuditTrail auditTrail;
 
     @InjectMocks
     private StoreService storeService;
@@ -399,6 +403,7 @@ public class StoreServiceTest {
 
         verify(storeMapper).updateEntity(request, store);
         verify(addressMapper, never()).updateEntity(any(), any());
+        verifyNoInteractions(auditTrail);
         verify(storeMapper, times(2)).toResponse(store);
     }
 
@@ -470,6 +475,12 @@ public class StoreServiceTest {
                 .validateAndFormatZipCode("12345-678");
 
         assertEquals("12345-678", address.getZipCode());
+
+        var order = inOrder(auditTrail, addressMapper, addressService);
+        order.verify(auditTrail).snapshot(address);
+        order.verify(addressMapper).updateEntity(addressRequest, address);
+        order.verify(addressService).validateAndFormatZipCode("12345-678");
+        order.verify(auditTrail).addressUpdated(anyMap(), same(address));
     }
 
     @Test
