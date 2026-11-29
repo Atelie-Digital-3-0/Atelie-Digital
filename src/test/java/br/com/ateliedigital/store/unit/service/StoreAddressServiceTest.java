@@ -203,4 +203,46 @@ public class StoreAddressServiceTest {
 
         verify(viaCepClient).find("59900000");
     }
+
+    @Test
+    void shouldPreserveSubmittedAddressWhenViaCepIsUnavailable() {
+        when(viaCepClient.find("59900000"))
+                .thenThrow(new ZipCodeLookupException("Connection refused"));
+
+        AddressModel address = new AddressModel();
+        address.setZipCode("59900-000");
+        address.setStreet("Rua Informada");
+        address.setNumber("100");
+        address.setNeighborhood("Centro");
+        address.setCity("Natal");
+        address.setState("RN");
+        address.setComplement("Casa");
+
+        addressService.applyZipCodeLookup(address);
+
+        assertAll(
+                () -> assertEquals("59900-000", address.getZipCode()),
+                () -> assertEquals("Rua Informada", address.getStreet()),
+                () -> assertEquals("100", address.getNumber()),
+                () -> assertEquals("Centro", address.getNeighborhood()),
+                () -> assertEquals("Natal", address.getCity()),
+                () -> assertEquals("RN", address.getState()),
+                () -> assertEquals("Casa", address.getComplement())
+        );
+    }
+
+    @Test
+    void shouldRejectIncompleteAddressWhenViaCepIsUnavailable() {
+        when(viaCepClient.find("59900000"))
+                .thenThrow(new ZipCodeLookupException("Connection refused"));
+
+        AddressModel address = new AddressModel();
+        address.setZipCode("59900-000");
+        address.setNumber("100");
+
+        assertThrows(
+                VioletedRule.class,
+                () -> addressService.applyZipCodeLookup(address)
+        );
+    }
 }
