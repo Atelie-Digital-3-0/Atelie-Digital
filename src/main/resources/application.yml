@@ -25,9 +25,6 @@ spring:
       hibernate:
         jdbc:
           time_zone: UTC
-      # Historico (Envers): tabelas no schema audit; a revisao de exclusao guarda os dados do registro.
-      org.hibernate.envers.default_schema: audit
-      org.hibernate.envers.store_data_at_delete: true
   servlet:
     multipart:
       # Acima de atelie.storage.max-file-size: o limite de 5 MB e aplicado (422) pelo ObjectStorage.
@@ -105,12 +102,18 @@ atelie:
     bucket: ${MINIO_BUCKET:atelie-media}
     max-file-size: 5MB
   audit:
-    # Envio dos logs ao RabbitMQ. Desligado ate o servico de logs aceitar resource_id em UUID: os eventos ficam
-    # pendentes na outbox e sao enviados quando a publicacao for ligada.
+    # Envio dos logs ao RabbitMQ. Ligar quando o servico de logs estiver disponivel no ambiente: ate la os eventos
+    # ficam pendentes na outbox e sao enviados quando a publicacao for ligada.
     publish-enabled: ${AUDIT_PUBLISH_ENABLED:false}
     exchange: logs.events
     routing-key: logs.register
     confirm-timeout: 5s
+    # Apaga da outbox os logs ja entregues: depois disso, eles ficam somente no banco do servico de logs.
+    # retention: prazo mantido apos a entrega (0s = proxima limpeza).
+    cleanup:
+      enabled: ${AUDIT_CLEANUP_ENABLED:true}
+      interval-ms: ${AUDIT_CLEANUP_INTERVAL_MS:60000}
+      retention: ${AUDIT_CLEANUP_RETENTION:0s}
   outbox:
     enabled: true
     poll-interval-ms: 5000

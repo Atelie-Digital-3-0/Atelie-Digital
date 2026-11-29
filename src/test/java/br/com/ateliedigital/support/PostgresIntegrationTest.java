@@ -21,7 +21,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * <p>
  * O container e compartilhado por todas as classes de teste (singleton) e, como a configuracao do contexto e a mesma,
  * o contexto do Spring tambem e reaproveitado entre elas. Keycloak e ViaCEP sao mockados.
- * O envio de auditoria ao RabbitMQ fica desligado, salvo nos testes que sobem um broker.
+ * O envio de auditoria ao RabbitMQ fica desligado, salvo nos testes que sobem um broker. A limpeza periodica tambem
+ * fica desligada, para nao apagar eventos durante as verificacoes; os testes dela chamam o servico diretamente.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -37,6 +38,7 @@ public abstract class PostgresIntegrationTest {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
+        registry.add("atelie.audit.cleanup.enabled", () -> "false");
     }
 
     @MockitoBean protected KeycloakAdminClient keycloak;
