@@ -15,6 +15,7 @@ import java.util.UUID;
 /**
  * O que o módulo accounts audita. Antes de alterar uma entidade, tire um retrato com {@code snapshot};
  * depois, informe o retrato ao registrar a atualização. Atualização sem mudança não gera log.
+ * Inclusão e exclusão levam todos os valores preenchidos do registro, além do identificador do dono.
  */
 @Component
 public class AccountAuditTrail {
@@ -53,15 +54,15 @@ public class AccountAuditTrail {
     }
 
     public void accountCreated(Account account) {
-        created(ACCOUNTS, account.getId());
+        Map<String, String> values = new LinkedHashMap<>();
+        values.put("keycloak_id", Objects.toString(account.getKeycloakId(), null));
+        values.putAll(snapshot(account));
+        created(ACCOUNTS, account.getId(), AuditChange.created(maskCpf(values)));
     }
 
     public void accountUpdated(Map<String, String> before, Account account) {
         // Compara os valores completos e so depois mascara: CPFs diferentes podem ter a mesma mascara.
-        Map<String, AuditChange> changes = AuditChange.between(before, snapshot(account));
-        changes.computeIfPresent("cpf", (field, change) ->
-                new AuditChange(CpfMask.mask(change.oldValue()), CpfMask.mask(change.newValue())));
-        updated(ACCOUNTS, account.getId(), changes);
+        updated(ACCOUNTS, account.getId(), AuditChange.between(before, snapshot(account)));
     }
 
     public void artisanRoleGranted(UUID accountId) {
@@ -70,7 +71,7 @@ public class AccountAuditTrail {
     }
 
     public void addressCreated(Address address) {
-        created(ADDRESSES, address.getId());
+        created(ADDRESSES, address.getId(), AuditChange.created(allValues(address)));
     }
 
     public void addressUpdated(Map<String, String> before, Address address) {
@@ -78,17 +79,33 @@ public class AccountAuditTrail {
     }
 
     public void addressDeleted(Address address) {
-        audit.record(AuditAction.DELETE, ADDRESSES, address.getId(), Map.of(),
+        audit.record(AuditAction.DELETE, ADDRESSES, address.getId(), AuditChange.deleted(allValues(address)),
                 "Exclusão de registro em " + ADDRESSES + ".");
     }
 
-    private void created(String resource, UUID id) {
-        audit.record(AuditAction.INSERT, resource, id, Map.of(), "Criação de registro em " + resource + ".");
+    private Map<String, String> allValues(Address address) {
+        Map<String, String> values = new LinkedHashMap<>();
+        values.put("account_id", Objects.toString(address.getAccount().getId(), null));
+        values.putAll(snapshot(address));
+        return values;
+    }
+
+    /** O CPF e mascarado antes de montar o log; valor ausente continua ausente. */
+    private static Map<String, String> maskCpf(Map<String, String> values) {
+        values.computeIfPresent("cpf", (field, cpf) -> CpfMask.mask(cpf));
+        return values;
+    }
+
+    private void created(String resource, UUID id, Map<String, AuditChange> changes) {
+        audit.record(AuditAction.INSERT, resource, id, changes, "Criação de registro em " + resource + ".");
     }
 
     private void updated(String resource, UUID id, Map<String, AuditChange> changes) {
         if (!changes.isEmpty()) {
-            audit.record(AuditAction.UPDATE, resource, id, changes, "Atualização de registro em " + resource + ".");
+            Map<String, AuditChange> masked = new LinkedHashMap<>(changes);
+            masked.computeIfPresent("cpf", (field, change) ->
+                    new AuditChange(CpfMask.mask(change.oldValue()), CpfMask.mask(change.newValue())));
+            audit.record(AuditAction.UPDATE, resource, id, masked, "Atualização de registro em " + resource + ".");
         }
     }
 }
