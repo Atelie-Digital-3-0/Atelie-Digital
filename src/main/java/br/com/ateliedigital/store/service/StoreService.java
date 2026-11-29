@@ -94,6 +94,8 @@ public class StoreService {
                 )
         );
 
+        addressService.applyZipCodeLookup(address);
+
         // Persiste primeiro para obter o UUID da loja.
         StoreModel savedStore = storeRepository.save(store);
 
@@ -341,6 +343,15 @@ public class StoreService {
                 }
         );
     }
-
+    @Transactional(readOnly = true)
+    public List<StoreResponses.CategoryResponse> getCategories() {
+        return categoryRepository.findAllByOrderByNameAsc()
+                .stream()
+                .map(category -> new StoreResponses.CategoryResponse(
+                        category.getId(),
+                        category.getName()
+                ))
+                .toList();
+    }
 
 }

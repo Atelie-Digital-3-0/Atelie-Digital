@@ -5,7 +5,6 @@ import jakarta.validation.constraints.*;
 public class StoreAddressRequests {
 
     public record AddressRequest(
-            @NotBlank(message = "A rua é obrigatória")
             @Size(max = 255)
             String street,
 
@@ -13,15 +12,12 @@ public class StoreAddressRequests {
             @Size(max = 20)
             String number,
 
-            @NotBlank(message = "O bairro é obrigatório")
             @Size(max = 255)
             String neighborhood,
 
-            @NotBlank(message = "A cidade é obrigatória")
             @Size(max = 100)
             String city,
 
-            @NotBlank(message = "O estado é obrigatório")
             @Size(min = 2, max = 2, message = "O estado deve ter exatamente 2 caracteres (ex: RN)")
             String state,
 

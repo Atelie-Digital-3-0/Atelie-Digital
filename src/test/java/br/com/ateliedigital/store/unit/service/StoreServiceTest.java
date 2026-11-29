@@ -30,6 +30,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import org.springframework.security.access.AccessDeniedException;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -142,8 +143,17 @@ public class StoreServiceTest {
 
         when(storeMapper.toEntity(request)).thenReturn(store);
 
-        when(addressService.validateAndFormatZipCode("59000-000"))
-                .thenReturn("59000-000");
+        doAnswer(invocation -> {
+                    AddressModel currentAddress = store.getAddress();
+                    currentAddress.setZipCode("59000-000");
+                    currentAddress.setStreet("Rua das Flores");
+                    currentAddress.setNeighborhood("Centro");
+                    currentAddress.setCity("Natal");
+                    currentAddress.setState("RN");
+                    return null;
+                })
+                .when(addressService)
+                .applyZipCodeLookup(store.getAddress());
 
         when(storeRepository.save(store)).thenReturn(store);
 
@@ -254,8 +264,9 @@ public class StoreServiceTest {
 
         when(storeMapper.toEntity(request)).thenReturn(store);
 
-        when(addressService.validateAndFormatZipCode("59000-000"))
-                .thenThrow(new IllegalArgumentException("Invalid zip code"));
+        doThrow(new IllegalArgumentException("Invalid zip code"))
+                .when(addressService)
+                .applyZipCodeLookup(store.getAddress());
 
         assertThrows(
                 IllegalArgumentException.class,
@@ -593,5 +604,23 @@ public class StoreServiceTest {
                         null
                 )
         );
+    }
+
+    @Test
+    void shouldListStoreCategories() {
+        CategoryModel anotherCategory = new CategoryModel();
+        anotherCategory.setId(UUID.randomUUID());
+        anotherCategory.setName("Cerâmica");
+
+        when(categoryRepository.findAllByOrderByNameAsc())
+                .thenReturn(List.of(category, anotherCategory));
+
+        List<StoreResponses.CategoryResponse> result =
+                storeService.getCategories();
+
+        assertEquals(2, result.size());
+        assertEquals(categoryId, result.getFirst().id());
+        assertEquals("Artesanato", result.getFirst().name());
+        verify(categoryRepository).findAllByOrderByNameAsc();
     }
 }
