@@ -412,6 +412,55 @@ public class ProductService {
         productRepository.save(product);
     }
 
+    /**
+     * Soft deletes one variation and its images while keeping a primary
+     * variation for the active product.
+     */
+    @Transactional
+    public void deleteVariation(
+            UUID artisanId,
+            UUID productId,
+            UUID variationId
+    ) {
+        ProductModel product = findActiveProduct(productId);
+        validateProductOwnership(product, artisanId);
+
+        ProductVariationModel variation = findActiveVariation(
+                productId,
+                variationId
+        );
+        List<ProductVariationModel> activeVariations =
+                variationRepository.findActiveByProductId(productId);
+
+        if (activeVariations.size() <= 1) {
+            throw new VioletedRule(
+                    "A product must have at least one active variation"
+            );
+        }
+
+        if (variation.isPrimary()) {
+            ProductVariationModel nextPrimary = activeVariations.stream()
+                    .filter(candidate -> !candidate.getId().equals(variationId))
+                    .findFirst()
+                    .orElseThrow(() -> new VioletedRule(
+                            "A product must have a primary variation"
+                    ));
+            nextPrimary.setPrimary(true);
+            variationRepository.save(nextPrimary);
+        }
+
+        List<ProductImageModel> images =
+                imageRepository.findActiveByVariationId(variationId);
+        for (ProductImageModel image : images) {
+            image.setDeleted(true);
+            enqueueObjectDeletion(image.getStorageKey(), productId);
+        }
+        imageRepository.saveAll(images);
+
+        variation.setDeleted(true);
+        variationRepository.save(variation);
+    }
+
 
     public static final int MAX_IMAGES_PER_VARIATION = 6;
 

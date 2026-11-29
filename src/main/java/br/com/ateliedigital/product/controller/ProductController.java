@@ -4,7 +4,9 @@ import br.com.ateliedigital.accounts.AccountManagement;
 import br.com.ateliedigital.product.dto.requests.ProductRequests;
 import br.com.ateliedigital.product.dto.responses.ProductResponses;
 import br.com.ateliedigital.product.service.ProductService;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Encoding;
 import jakarta.validation.Valid;
@@ -165,6 +167,44 @@ public class ProductController {
         UUID artisanId = AccountManagement.keycloakId(authentication);
 
         productService.deleteProduct(artisanId, productId);
+
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/products/{productId}/variations/{variationId}")
+    @PreAuthorize("hasRole('ARTISAN')")
+    @Operation(
+            summary = "Excluir somente uma variação",
+            description = "Marca a variação e suas imagens como excluídas e agenda a remoção dos arquivos do storage. Se a variação excluída for a principal, outra variação ativa será promovida. Não permite excluir a última variação ativa do produto.",
+            responses = {
+                    @ApiResponse(
+                            responseCode = "204",
+                            description = "Variação excluída com sucesso"
+                    ),
+                    @ApiResponse(
+                            responseCode = "404",
+                            description = "Produto ou variação não encontrado"
+                    ),
+                    @ApiResponse(
+                            responseCode = "409",
+                            description = "Não é permitido excluir a última variação ativa do produto"
+                    )
+            }
+    )
+    public ResponseEntity<Void> deleteVariation(
+            JwtAuthenticationToken authentication,
+            @Parameter(description = "ID do produto que contém a variação")
+            @PathVariable UUID productId,
+            @Parameter(description = "ID da variação a excluir")
+            @PathVariable UUID variationId
+    ) {
+        UUID artisanId = AccountManagement.keycloakId(authentication);
+
+        productService.deleteVariation(
+                artisanId,
+                productId,
+                variationId
+        );
 
         return ResponseEntity.noContent().build();
     }
