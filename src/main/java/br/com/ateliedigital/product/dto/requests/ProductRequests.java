@@ -25,6 +25,10 @@ public class ProductRequests {
 
     ) {}
 
+    @Schema(
+            description = "Atualização parcial do produto. Informe somente os campos que deseja alterar; os omitidos permanecem iguais.",
+            example = "{\"name\":\"Vaso atualizado\"}"
+    )
     public record UpdateProductRequest(
 
             @Size(min = 3, max = 150,
@@ -107,6 +111,10 @@ public class ProductRequests {
         }
     }
 
+    @Schema(
+            description = "Atualização parcial da variação. Informe somente os campos que deseja alterar; os omitidos permanecem iguais. Para trocar imagens, envie os arquivos no campo multipart images.",
+            example = "{}"
+    )
     public record UpdateProductVariationRequest(
 
             @DecimalMin(value = "0.00",

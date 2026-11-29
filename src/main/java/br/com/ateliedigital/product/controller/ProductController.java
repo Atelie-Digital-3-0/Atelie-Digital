@@ -127,7 +127,7 @@ public class ProductController {
             JwtAuthenticationToken authentication,
             @PathVariable UUID productId,
             @PathVariable UUID variationId,
-            @Parameter(description = "Campos alterados da variação em JSON. Se images for enviado, substitui as imagens atuais dessa variação.")
+            @Parameter(description = "Informe somente os campos da variação que deseja alterar; campos omitidos ou null permanecem iguais. Se images for enviado, substitui as imagens atuais dessa variação.")
             @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     required = true,
                     content = @Content(
