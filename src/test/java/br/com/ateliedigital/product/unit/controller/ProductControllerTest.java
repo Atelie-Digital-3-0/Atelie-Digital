@@ -367,7 +367,7 @@ class ProductControllerTest {
     }
 
     @Test
-    void shouldListAvailableProductsForStoreVitrine() {
+    void shouldListActiveProductsForStoreIncludingOutOfStock() {
         UUID storeId = UUID.randomUUID();
         org.springframework.data.domain.PageRequest pageable =
                 org.springframework.data.domain.PageRequest.of(0, 20);
@@ -383,7 +383,7 @@ class ProductControllerTest {
                         null
                 );
 
-        when(productService.getAvailableProductsByStore(storeId, pageable))
+        when(productService.getProductsByStore(storeId, pageable))
                 .thenReturn(new PageImpl<>(List.of(response)));
 
         org.springframework.http.ResponseEntity<
@@ -402,6 +402,6 @@ class ProductControllerTest {
                 result.getBody().getContent().getFirst().id()
         );
 
-        verify(productService).getAvailableProductsByStore(storeId, pageable);
+        verify(productService).getProductsByStore(storeId, pageable);
     }
 }
