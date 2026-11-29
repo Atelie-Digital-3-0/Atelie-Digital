@@ -4,11 +4,14 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.envers.Audited;
+import org.hibernate.envers.NotAudited;
 
 import java.time.Instant;
 import java.util.UUID;
 
 @Entity
+@Audited
 @Table(name = "addresses", schema = "accounts")
 @Getter
 @Setter
@@ -46,6 +49,7 @@ public class Address {
     private boolean main;
 
     /** Preenchido pelo banco (default now()); usado so para ordenar por antiguidade. */
+    @NotAudited
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private Instant createdAt;
 

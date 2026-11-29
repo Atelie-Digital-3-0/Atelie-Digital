@@ -1,5 +1,6 @@
 package br.com.ateliedigital.accounts.service;
 
+import br.com.ateliedigital.accounts.audit.AccountAuditTrail;
 import br.com.ateliedigital.accounts.dto.AddressRequests.AddressRequest;
 import br.com.ateliedigital.accounts.dto.AddressResponses.AddressResponse;
 import br.com.ateliedigital.accounts.mapper.AddressMapper;
@@ -15,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -22,12 +24,14 @@ public class AddressService {
     private final AddressRepository addressRepository;
     private final AccountService accountService;
     private final AddressMapper mapper;
+    private final AccountAuditTrail auditTrail;
 
     public AddressService(AddressRepository addressRepository, AccountService accountService,
-                          AddressMapper mapper) {
+                          AddressMapper mapper, AccountAuditTrail auditTrail) {
         this.addressRepository = addressRepository;
         this.accountService = accountService;
         this.mapper = mapper;
+        this.auditTrail = auditTrail;
     }
 
     @Transactional(readOnly = true)
@@ -50,7 +54,10 @@ public class AddressService {
         }
         if (request.main()) markOnlyMain(account.getId(), null);
 
-        return mapper.toResponse(addressRepository.save(address));
+        Address saved = addressRepository.save(address);
+        auditTrail.addressCreated(saved);
+
+        return mapper.toResponse(saved);
     }
 
     @Transactional
@@ -68,6 +75,7 @@ public class AddressService {
         if (duplicated) {
             throw new RuleConflit("Address is already registered");
         }
+        Map<String, String> before = auditTrail.snapshot(address);
         if (request.main()) markOnlyMain(account.getId(), addressId);
 
         address.setZipCode(request.zipCode());
@@ -79,7 +87,10 @@ public class AddressService {
         address.setState(request.state());
         address.setMain(request.main());
 
-        return mapper.toResponse(addressRepository.save(address));
+        Address saved = addressRepository.save(address);
+        auditTrail.addressUpdated(before, saved);
+
+        return mapper.toResponse(saved);
     }
 
     @Transactional
@@ -90,19 +101,26 @@ public class AddressService {
         boolean wasMain = address.isMain();
         addressRepository.delete(address);
         addressRepository.flush();
+        auditTrail.addressDeleted(address);
         if (wasMain) {
             // A conta com enderecos sempre mantem um principal: promove o mais antigo que restou.
             addressRepository.findFirstByAccountIdOrderByCreatedAtAscIdAsc(account.getId())
-                    .ifPresent(next -> next.setMain(true));
+                    .ifPresent(next -> setMain(next, true));
         }
     }
 
     private void markOnlyMain(UUID accountId, UUID exceptId) {
         addressRepository.findAllByAccountId(accountId).stream()
                 .filter(address -> address.isMain() && (exceptId == null || !address.getId().equals(exceptId)))
-                .forEach(address -> address.setMain(false));
+                .forEach(address -> setMain(address, false));
         // O indice unico parcial (uk_addresses_one_main_per_account) e checado a cada comando e o Hibernate executa
         // INSERTs antes de UPDATEs: persiste a remocao do status ANTES de gravar o novo principal.
         addressRepository.flush();
+    }
+
+    private void setMain(Address address, boolean main) {
+        Map<String, String> before = auditTrail.snapshot(address);
+        address.setMain(main);
+        auditTrail.addressUpdated(before, address);
     }
 }

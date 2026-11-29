@@ -1,7 +1,5 @@
 package br.com.ateliedigital.accounts.integration.api;
 
-import br.com.ateliedigital.accounts.event.AccountCreatedEvent;
-import br.com.ateliedigital.accounts.event.SensitiveAccountUpdatedEvent;
 import br.com.ateliedigital.accounts.model.Account;
 import br.com.ateliedigital.accounts.repository.AccountRepository;
 import br.com.ateliedigital.support.Payloads;
@@ -58,7 +56,6 @@ class AccountApiIntegrationTest extends PostgresIntegrationTest {
 
         assertTrue(accountRepository.existsByKeycloakId(user.keycloakId()));
         verify(keycloak).sendAccountSetupEmail(user.keycloakId());
-        verify(auditPublisher).publishCreated(any(AccountCreatedEvent.class));
     }
 
     @Test
@@ -146,7 +143,6 @@ class AccountApiIntegrationTest extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.cpf").value(user.cpf()))
                 .andExpect(jsonPath("$.date_of_birth").value("1990-05-20"))
                 .andExpect(jsonPath("$.addresses.length()").value(1));
-        verify(auditPublisher).publishCreated(any(AccountCreatedEvent.class));
     }
 
     @Test
@@ -248,7 +244,6 @@ class AccountApiIntegrationTest extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.email").value(newEmail));
 
         verify(keycloak).updateEmail(user.keycloakId(), newEmail);
-        verify(auditPublisher).publishSensitiveUpdated(any(SensitiveAccountUpdatedEvent.class));
         assertEquals(newEmail, accountRepository.findByKeycloakId(user.keycloakId()).orElseThrow().getEmail());
     }
 

@@ -109,7 +109,7 @@ public class OutboxEventRepositoryIntegrationTest extends PostgresIntegrationTes
         ));
 
         List<OutboxEvent> claimableEvents =
-                repository.findClaimable(now, 10);
+                repository.findClaimable(now, 10, List.of(""));
 
         Set<UUID> returnedIds = claimableEvents.stream()
                 .map(OutboxEvent::getId)
@@ -119,6 +119,22 @@ public class OutboxEventRepositoryIntegrationTest extends PostgresIntegrationTes
                 Set.of(pendingEvent.getId(), expiredEvent.getId()),
                 returnedIds
         );
+    }
+
+    @Test
+    void shouldNotClaimExcludedEventTypes() {
+        Instant now = Instant.now();
+        OutboxEvent paused = createEvent(OutboxStatus.PENDING, now.minusSeconds(60));
+        paused.setEventType("PAUSED_TYPE");
+        OutboxEvent expired = createEvent(OutboxStatus.PROCESSING, now.minusSeconds(60));
+        expired.setEventType("PAUSED_TYPE");
+        expired.setLockedUntil(now.minusSeconds(30));
+        OutboxEvent active = createEvent(OutboxStatus.PENDING, now.minusSeconds(60));
+        repository.saveAllAndFlush(List.of(paused, expired, active));
+
+        List<OutboxEvent> claimable = repository.findClaimable(now, 10, List.of("PAUSED_TYPE"));
+
+        assertEquals(List.of(active.getId()), claimable.stream().map(OutboxEvent::getId).toList());
     }
 
     private OutboxEvent createEvent(
