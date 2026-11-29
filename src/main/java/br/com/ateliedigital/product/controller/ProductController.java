@@ -160,8 +160,17 @@ public class ProductController {
 
     @DeleteMapping("/products/{productId}")
     @PreAuthorize("hasRole('ARTISAN')")
+    @Operation(
+            summary = "Excluir um produto completo",
+            description = "Marca o produto, todas as suas variações e imagens como excluídos. A remoção dos arquivos de imagem do storage é processada em segundo plano.",
+            responses = @ApiResponse(
+                    responseCode = "204",
+                    description = "Produto excluído com sucesso"
+            )
+    )
     public ResponseEntity<Void> delete(
             JwtAuthenticationToken authentication,
+            @Parameter(description = "ID do produto a excluir")
             @PathVariable UUID productId
     ) {
         UUID artisanId = AccountManagement.keycloakId(authentication);
@@ -228,9 +237,21 @@ public class ProductController {
 
     @DeleteMapping("/products/{productId}/images")
     @PreAuthorize("hasRole('ARTISAN')")
+    @Operation(
+            summary = "Excluir imagens selecionadas do produto",
+            description = "Exclui uma ou mais imagens pertencentes ao produto, mesmo que estejam em variações diferentes. Repita o parâmetro imageIds para cada imagem. A remoção dos arquivos do storage é processada em segundo plano.",
+            responses = @ApiResponse(
+                    responseCode = "204",
+                    description = "Imagens excluídas com sucesso"
+            )
+    )
     public ResponseEntity<Void> deleteImage(
             JwtAuthenticationToken authentication,
+            @Parameter(description = "ID do produto ao qual as imagens pertencem")
             @PathVariable UUID productId,
+            @Parameter(
+                    description = "IDs das imagens a excluir. Envie o parâmetro repetido para excluir várias; exemplo: ?imageIds=<uuid1>&imageIds=<uuid2>."
+            )
             @RequestParam List<UUID> imageIds
     ) {
         UUID artisanId = AccountManagement.keycloakId(authentication);
@@ -267,10 +288,21 @@ public class ProductController {
             "/products/{productId}/variations/{variationId}/images/{imageId}"
     )
     @PreAuthorize("hasRole('ARTISAN')")
+    @Operation(
+            summary = "Excluir uma imagem específica de uma variação",
+            description = "Exclui somente a imagem indicada, após validar que ela pertence à variação e ao produto informados. A remoção do arquivo do storage é processada em segundo plano.",
+            responses = @ApiResponse(
+                    responseCode = "204",
+                    description = "Imagem excluída com sucesso"
+            )
+    )
     public ResponseEntity<Void> deleteImage(
             JwtAuthenticationToken authentication,
+            @Parameter(description = "ID do produto")
             @PathVariable UUID productId,
+            @Parameter(description = "ID da variação que contém a imagem")
             @PathVariable UUID variationId,
+            @Parameter(description = "ID da imagem específica a excluir")
             @PathVariable UUID imageId
     ) {
         UUID artisanId = AccountManagement.keycloakId(authentication);
