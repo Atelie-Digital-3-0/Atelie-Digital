@@ -25,6 +25,9 @@ spring:
       hibernate:
         jdbc:
           time_zone: UTC
+      # Historico (Envers): tabelas no schema audit; a revisao de exclusao guarda os dados do registro.
+      org.hibernate.envers.default_schema: audit
+      org.hibernate.envers.store_data_at_delete: true
   servlet:
     multipart:
       # Acima de atelie.storage.max-file-size: o limite de 5 MB e aplicado (422) pelo ObjectStorage.
@@ -45,7 +48,7 @@ spring:
       write-bigdecimal-as-plain: true
   flyway:
     enabled: true
-    schemas: outbox,accounts,product,orders,store,integration
+    schemas: outbox,accounts,product,orders,store,integration,audit
     default-schema: accounts
     create-schemas: true
     locations: >-
@@ -53,7 +56,8 @@ spring:
       classpath:db/migration/product,
       classpath:db/migration/orders, 
       classpath:db/migration/store,
-      classpath:db/migration/integration
+      classpath:db/migration/integration,
+      classpath:db/migration/audit
   autoconfigure:
     exclude: org.springframework.modulith.events.amqp.RabbitEventExternalizerConfiguration
   rabbitmq:
@@ -100,6 +104,13 @@ atelie:
     secret-key: ${MINIO_SECRET_KEY}
     bucket: ${MINIO_BUCKET:atelie-media}
     max-file-size: 5MB
+  audit:
+    # Envio dos logs ao RabbitMQ. Desligado ate o servico de logs aceitar resource_id em UUID: os eventos ficam
+    # pendentes na outbox e sao enviados quando a publicacao for ligada.
+    publish-enabled: ${AUDIT_PUBLISH_ENABLED:false}
+    exchange: logs.events
+    routing-key: logs.register
+    confirm-timeout: 5s
   outbox:
     enabled: true
     poll-interval-ms: 5000
@@ -125,7 +136,3 @@ atelie:
     resubmit-min-age: 1m
     max-resubmit-attempts: 5
     confirm-timeout: 5s
-
-integrations:
-  rabbitmq:
-    exchange: ${AUDIT_RABBITMQ_EXCHANGE:atelie.audit}
