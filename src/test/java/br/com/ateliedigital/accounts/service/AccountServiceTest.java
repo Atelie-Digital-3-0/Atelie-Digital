@@ -1,10 +1,9 @@
 package br.com.ateliedigital.accounts.service;
 
+import br.com.ateliedigital.accounts.audit.AccountAuditTrail;
 import br.com.ateliedigital.accounts.dto.AccountRequests.*;
 import br.com.ateliedigital.accounts.dto.AccountResponses.AccountResponse;
 import br.com.ateliedigital.accounts.dto.AddressRequests.AddressRequest;
-import br.com.ateliedigital.accounts.event.AccountCreatedEvent;
-import br.com.ateliedigital.accounts.event.SensitiveAccountUpdatedEvent;
 import br.com.ateliedigital.accounts.integration.keycloak.KeycloakAdminClient;
 import br.com.ateliedigital.accounts.mapper.*;
 import br.com.ateliedigital.accounts.model.*;
@@ -14,10 +13,10 @@ import br.com.ateliedigital.exceptions.RuleConflit;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -34,6 +33,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -44,7 +44,7 @@ class AccountServiceTest {
     @Mock
     private KeycloakAdminClient keycloakAdminClient;
     @Mock
-    private ApplicationEventPublisher events;
+    private AccountAuditTrail auditTrail;
     @Mock
     private AccountMapper mapper;
     @Mock
@@ -91,11 +91,7 @@ class AccountServiceTest {
         assertEquals(keycloakId, entity.getKeycloakId());
         verify(keycloakAdminClient).sendAccountSetupEmail(keycloakId);
 
-        AccountCreatedEvent event = captureEvent(AccountCreatedEvent.class);
-        assertEquals(saved.getId(), event.id());
-        assertEquals("Maria Silva", event.name());
-        assertEquals("maria@example.com", event.email());
-        assertNotNull(event.timestamp());
+        verify(auditTrail).accountCreated(saved);
     }
 
     @Test
@@ -107,7 +103,7 @@ class AccountServiceTest {
         RuleConflit exception = assertThrows(RuleConflit.class, () -> service.create(request));
 
         assertEquals("CPF or email is already registered", exception.getMessage());
-        verifyNoInteractions(keycloakAdminClient, events);
+        verifyNoInteractions(keycloakAdminClient, auditTrail);
     }
 
     @Test
@@ -119,7 +115,7 @@ class AccountServiceTest {
 
         assertThrows(RuleConflit.class, () -> service.create(request));
 
-        verifyNoInteractions(keycloakAdminClient, events);
+        verifyNoInteractions(keycloakAdminClient, auditTrail);
     }
 
     @Test
@@ -141,7 +137,7 @@ class AccountServiceTest {
         verify(accountRepository).existsByEmailIgnoreCase(request.email());
         verify(keycloakAdminClient).deleteUser(keycloakId);
         verify(keycloakAdminClient, never()).sendAccountSetupEmail(any());
-        verifyNoInteractions(events);
+        verify(auditTrail, never()).accountCreated(any());
     }
 
     @Test
@@ -164,7 +160,8 @@ class AccountServiceTest {
         verify(accountRepository).existsByCpf(request.cpf());
         verify(accountRepository).existsByEmailIgnoreCase(request.email());
         verify(keycloakAdminClient).deleteUser(keycloakId);
-        verifyNoInteractions(events);
+        // Gravado na mesma transacao, que a falha desfaz junto com a conta.
+        verify(auditTrail).accountCreated(saved);
     }
 
     @Test
@@ -187,7 +184,7 @@ class AccountServiceTest {
         assertEquals(List.of(cleanupFailure), List.of(thrown.getSuppressed()));
         verify(accountRepository).existsByCpf(request.cpf());
         verify(accountRepository).existsByEmailIgnoreCase(request.email());
-        verifyNoInteractions(events);
+        verify(auditTrail, never()).accountCreated(any());
     }
 
     // ------------------------------------------------------------ getCurrent
@@ -249,7 +246,7 @@ class AccountServiceTest {
 
     @Test
     @DisplayName("Account updated with success changing Email and syncing Keycloak")
-    void updateCurrentChangingEmailSyncsKeycloakAndPublishesEvent() {
+    void updateCurrentChangingEmailSyncsKeycloakAndAudits() {
         Account account = savedAccount(UUID.randomUUID());
         account.setKeycloakId(keycloakId);
         UpdateAccountRequest request = new UpdateAccountRequest(null, null, null, null, "new@example.com", null);
@@ -269,12 +266,10 @@ class AccountServiceTest {
         assertSame(response, result);
         verify(keycloakAdminClient).updateEmail(keycloakId, "new@example.com");
 
-        SensitiveAccountUpdatedEvent event = captureEvent(SensitiveAccountUpdatedEvent.class);
-        assertEquals(account.getId(), event.id());
-        assertEquals("email", event.field());
-        assertEquals("maria@example.com", event.oldValue());
-        assertEquals("new@example.com", event.newValue());
-        assertNotNull(event.timestamp());
+        InOrder order = inOrder(auditTrail, keycloakAdminClient);
+        // O log e gravado antes de alterar o Keycloak: se a auditoria falhar, o e-mail nao muda la.
+        order.verify(auditTrail).accountUpdated(any(), eq(account));
+        order.verify(keycloakAdminClient).updateEmail(keycloakId, "new@example.com");
     }
 
     @Test
@@ -289,12 +284,12 @@ class AccountServiceTest {
         RuleConflit exception = assertThrows(RuleConflit.class, () -> service.updateCurrent(authentication, request));
 
         assertEquals("Email is already registered", exception.getMessage());
-        verifyNoInteractions(keycloakAdminClient, events);
+        verifyNoInteractions(keycloakAdminClient, auditTrail);
     }
 
     @Test
     @DisplayName("Account updated with success without changing Email")
-    void updateCurrentWithoutEmailDoesNotTouchKeycloakNorPublishEvent() {
+    void updateCurrentWithoutEmailDoesNotTouchKeycloak() {
         Account account = savedAccount(UUID.randomUUID());
         UpdateAccountRequest request = new UpdateAccountRequest("Ana", null, null, null, null, "new bio");
         AccountResponse response = responseFor(account);
@@ -307,7 +302,8 @@ class AccountServiceTest {
 
         assertSame(response, result);
         verify(mapper).updateEntity(request, account);
-        verifyNoInteractions(keycloakAdminClient, events);
+        verify(auditTrail).accountUpdated(any(), eq(account));
+        verifyNoInteractions(keycloakAdminClient);
     }
 
     @Test
@@ -325,12 +321,12 @@ class AccountServiceTest {
 
         verify(accountRepository, never()).existsByEmailIgnoreCase(any());
         verify(mapper).updateEntity(request, account);
-        verifyNoInteractions(keycloakAdminClient, events);
+        verifyNoInteractions(keycloakAdminClient);
     }
 
     @Test
     @DisplayName("Account not updated by Keycloak failure")
-    void updateCurrentPropagatesKeycloakFailureAndDoesNotPublishEvent() {
+    void updateCurrentPropagatesKeycloakFailure() {
         Account account = savedAccount(UUID.randomUUID());
         account.setKeycloakId(keycloakId);
         UpdateAccountRequest request = new UpdateAccountRequest(null, null, null, null, "new@example.com", null);
@@ -349,7 +345,6 @@ class AccountServiceTest {
                 assertThrows(RuntimeException.class, () -> service.updateCurrent(authentication, request));
 
         assertSame(failure, thrown);
-        verifyNoInteractions(events);
     }
 
     // -------------------------------------------------------- completeCurrent
@@ -381,8 +376,8 @@ class AccountServiceTest {
         assertSame(account, address.getAccount());
         verify(mapper).completeEntity(request, account);
 
-        AccountCreatedEvent event = captureEvent(AccountCreatedEvent.class);
-        assertEquals("token@example.com", event.email());
+        verify(auditTrail).accountCreated(account);
+        verify(auditTrail).addressCreated(address);
     }
 
     @Test
@@ -395,7 +390,7 @@ class AccountServiceTest {
                 () -> service.completeCurrent(withoutEmail, completeRequest("12345678901")));
 
         assertEquals(HttpStatus.UNAUTHORIZED, exception.getStatusCode());
-        verifyNoInteractions(events);
+        verify(auditTrail, never()).accountCreated(any());
     }
 
     @Test
@@ -408,7 +403,7 @@ class AccountServiceTest {
                 () -> service.completeCurrent(blankEmail, completeRequest("12345678901")));
 
         assertEquals(HttpStatus.UNAUTHORIZED, exception.getStatusCode());
-        verifyNoInteractions(events);
+        verify(auditTrail, never()).accountCreated(any());
     }
 
     @Test
@@ -421,7 +416,7 @@ class AccountServiceTest {
                 () -> service.completeCurrent(authentication, completeRequest("12345678901")));
 
         assertEquals("Email is already registered", exception.getMessage());
-        verifyNoInteractions(events);
+        verify(auditTrail, never()).accountCreated(any());
     }
 
     @Test
@@ -435,12 +430,12 @@ class AccountServiceTest {
         RuleConflit exception = assertThrows(RuleConflit.class, () -> service.completeCurrent(authentication, request));
 
         assertEquals("CPF is already registered", exception.getMessage());
-        verifyNoInteractions(events);
+        verify(auditTrail, never()).accountCreated(any());
     }
 
     @Test
     @DisplayName("Account completed with success keeping the same CPF")
-    void completeCurrentOnExistingAccountWithSameCpfPublishesNoEvent() {
+    void completeCurrentOnExistingAccountAuditsUpdate() {
         Account account = savedAccount(UUID.randomUUID());
         account.setCpf("12345678901");
         CompleteAccountRequest request = completeRequest("12345678901");
@@ -458,12 +453,13 @@ class AccountServiceTest {
         verify(accountRepository, never()).existsByCpf(any());
         verify(accountRepository, never()).existsByEmailIgnoreCase(any());
         verify(mapper).completeEntity(request, account);
-        verifyNoInteractions(events);
+        verify(auditTrail).accountUpdated(any(), eq(account));
+        verify(auditTrail).addressCreated(address);
     }
 
     @Test
     @DisplayName("Account completed with success changing CPF")
-    void completeCurrentOnExistingAccountWithNewCpfPublishesSensitiveUpdate() {
+    void completeCurrentOnExistingAccountWithNewCpfAuditsUpdate() {
         Account account = savedAccount(UUID.randomUUID());
         account.setCpf("11111111111");
         CompleteAccountRequest request = completeRequest("22222222222");
@@ -482,11 +478,7 @@ class AccountServiceTest {
 
         service.completeCurrent(authentication, request);
 
-        SensitiveAccountUpdatedEvent event = captureEvent(SensitiveAccountUpdatedEvent.class);
-        assertEquals(account.getId(), event.id());
-        assertEquals("cpf", event.field());
-        assertEquals("11111111111", event.oldValue());
-        assertEquals("22222222222", event.newValue());
+        verify(auditTrail).accountUpdated(any(), eq(account));
     }
 
     @Test
@@ -502,7 +494,7 @@ class AccountServiceTest {
         assertThrows(RuleConflit.class, () -> service.completeCurrent(authentication, request));
 
         verify(accountRepository, never()).save(any());
-        verifyNoInteractions(events);
+        verify(auditTrail, never()).accountCreated(any());
     }
 
     @Test
@@ -602,9 +594,24 @@ class AccountServiceTest {
         when(accountRepository.findByKeycloakId(keycloakId))
                 .thenReturn(java.util.Optional.of(savedAccount(UUID.randomUUID())));
 
+        when(keycloakAdminClient.grantArtisanRole(keycloakId)).thenReturn(true);
+
         service.grantArtisanRole(keycloakId);
 
         verify(keycloakAdminClient).grantArtisanRole(keycloakId);
+        verify(auditTrail).artisanRoleGranted(any());
+    }
+
+    @Test
+    @DisplayName("Artisan role already granted is not audited again")
+    void grantArtisanRoleAlreadyGrantedIsNotAudited() {
+        when(accountRepository.findByKeycloakId(keycloakId))
+                .thenReturn(java.util.Optional.of(savedAccount(UUID.randomUUID())));
+        when(keycloakAdminClient.grantArtisanRole(keycloakId)).thenReturn(false);
+
+        service.grantArtisanRole(keycloakId);
+
+        verifyNoInteractions(auditTrail);
     }
 
     @Test
@@ -646,13 +653,6 @@ class AccountServiceTest {
         when(addressMapper.toEntity(request.address())).thenReturn(incoming);
         when(accountRepository.save(account)).thenReturn(account);
         when(mapper.toResponse(account)).thenReturn(responseFor(account));
-    }
-
-    private <T> T captureEvent(Class<T> type) {
-        ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
-        verify(events).publishEvent(captor.capture());
-        assertTrue(type.isInstance(captor.getValue()), "unexpected event " + captor.getValue());
-        return type.cast(captor.getValue());
     }
 
     private static JwtAuthenticationToken authenticationFor(String subject, Map<String, Object> extraClaims) {

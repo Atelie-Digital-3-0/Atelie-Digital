@@ -1,6 +1,5 @@
 package br.com.ateliedigital.support;
 
-import br.com.ateliedigital.accounts.event.AccountAuditPublisher;
 import br.com.ateliedigital.accounts.integration.keycloak.KeycloakAdminClient;
 import br.com.ateliedigital.accounts.integration.viacep.ViaCepClient;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,7 +20,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * Base dos testes de integracao: sobe a aplicacao contra um Postgres real (Testcontainers) com as migrations do Flyway.
  * <p>
  * O container e compartilhado por todas as classes de teste (singleton) e, como a configuracao do contexto e a mesma,
- * o contexto do Spring tambem e reaproveitado entre elas. Servicos externos (Keycloak, RabbitMQ e ViaCEP) sao mockados.
+ * o contexto do Spring tambem e reaproveitado entre elas. Keycloak e ViaCEP sao mockados.
+ * O envio de auditoria ao RabbitMQ fica desligado, salvo nos testes que sobem um broker.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -40,7 +40,6 @@ public abstract class PostgresIntegrationTest {
     }
 
     @MockitoBean protected KeycloakAdminClient keycloak;
-    @MockitoBean protected AccountAuditPublisher auditPublisher;
     @MockitoBean protected ViaCepClient viaCepClient;
 
     @Autowired protected MockMvc mockMvc;
