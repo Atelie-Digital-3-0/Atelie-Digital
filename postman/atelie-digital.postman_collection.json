@@ -2,7 +2,7 @@
   "info": {
     "name": "Atelie Digital - Fluxo completo da API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Rode com o Collection Runner na ordem. Pre-requisitos: Keycloak/Postgres no ar, API em {{base_url}} e 'Direct access grants' habilitado no client atelie-web (realm dev). Usuarios seed: cliente@/artesao@/admin@atelie.dev, senha dev123."
+    "description": "Execute as requisições individualmente e siga a ordem de cada fluxo; os requests de imagem precisam de arquivos selecionados no Postman. Pré-requisitos: Keycloak/Postgres no ar, API em {{base_url}} e Direct access grants habilitado no client atelie-web (realm dev). Usuários seed: cliente@/artesao@/admin@atelie.dev, senha dev123. A seção 7 cobre criação e consulta de loja/produto; após criar a loja, aguarde a concessão assíncrona do papel ARTISAN e faça login novamente."
   },
   "variable": [
     {
@@ -96,6 +96,42 @@
     {
       "key": "product_variant_id",
       "value": "101"
+    },
+    {
+      "key": "store_owner_username",
+      "value": "cliente@atelie.dev"
+    },
+    {
+      "key": "store_owner_password",
+      "value": "dev123"
+    },
+    {
+      "key": "token_store_owner",
+      "value": ""
+    },
+    {
+      "key": "token_artisan_store",
+      "value": ""
+    },
+    {
+      "key": "store_category_id",
+      "value": ""
+    },
+    {
+      "key": "store_id",
+      "value": ""
+    },
+    {
+      "key": "product_id",
+      "value": ""
+    },
+    {
+      "key": "product_variation_id",
+      "value": ""
+    },
+    {
+      "key": "product_sku",
+      "value": ""
     }
   ],
   "item": [
@@ -3650,6 +3686,439 @@
               "path": [
                 "api",
                 "carts"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Fluxo Loja e Produto",
+      "description": "Execute as requisições manualmente nesta ordem. Configure store_owner_username/store_owner_password. Para usar a conta Ana, informe o e-mail e senha dela nas variáveis locais do Postman. Ela precisa estar verificada e ter conta local. Depois do POST da loja, aguarde o processamento da outbox e faça novo login para receber o papel ARTISAN. No POST da loja, selecione image e banner no form-data.",
+      "item": [
+        {
+          "name": "[LOJA/PRODUTO] Login do dono da loja",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set('token_store_owner', j.access_token);",
+                  "pm.test('Token JWT recebido', () => pm.expect(j.access_token.split('.')).to.have.lengthOf(3));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{client_id}}"
+                },
+                {
+                  "key": "username",
+                  "value": "{{store_owner_username}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{store_owner_password}}"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{keycloak_url}}/realms/{{realm}}/protocol/openid-connect/token",
+              "host": [
+                "{{keycloak_url}}"
+              ],
+              "path": [
+                "realms",
+                "{{realm}}",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            },
+            "description": "Antes de enviar, ajuste as variáveis store_owner_username e store_owner_password. Para a conta Ana, use o e-mail dela e a senha configurada no Keycloak. Esta conta precisa ter uma conta local completa."
+          }
+        },
+        {
+          "name": "[LOJA] GET categorias",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const categories = pm.response.json();",
+                  "pm.test('Há pelo menos uma categoria', () => pm.expect(categories.length).to.be.above(0));",
+                  "if (!pm.collectionVariables.get('store_category_id') && categories.length) {",
+                  "  pm.collectionVariables.set('store_category_id', categories[0].id);",
+                  "}",
+                  "console.log('Categoria selecionada:', pm.collectionVariables.get('store_category_id'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/stores/categories",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "stores",
+                "categories"
+              ]
+            },
+            "description": "Seleciona automaticamente a primeira categoria se store_category_id estiver vazio. Para escolher outra, copie o id da resposta e preencha a variável da collection."
+          }
+        },
+        {
+          "name": "[LOJA] POST criar loja",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set('store_id', j.id);",
+                  "pm.test('ID da loja recebido', () => pm.expect(j.id).to.be.a('string'));",
+                  "console.log('store_id:', j.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_store_owner}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/stores",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "stores"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "request",
+                  "value": "{\n  \"name\": \"Ateliê da Ana\",\n  \"phone\": \"11987654321\",\n  \"email\": \"{{store_owner_username}}\",\n  \"description\": \"Peças artesanais feitas à mão.\",\n  \"category_id\": \"{{store_category_id}}\",\n  \"address\": {\n    \"zip_code\": \"01001-000\",\n    \"number\": \"100\",\n    \"complement\": \"\"\n  }\n}",
+                  "type": "text",
+                  "contentType": "application/json"
+                },
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "banner",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "description": "No Postman, selecione os arquivos image e banner. O campo request declara Content-Type application/json para evitar o erro application/octet-stream. Imagens permitidas: JPEG, PNG ou WebP, até 5 MB cada."
+          }
+        },
+        {
+          "name": "[LOJA] Login novamente após criação (token ARTISAN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set('token_artisan_store', j.access_token);",
+                  "pm.test('Token JWT recebido', () => pm.expect(j.access_token.split('.')).to.have.lengthOf(3));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{client_id}}"
+                },
+                {
+                  "key": "username",
+                  "value": "{{store_owner_username}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{store_owner_password}}"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{keycloak_url}}/realms/{{realm}}/protocol/openid-connect/token",
+              "host": [
+                "{{keycloak_url}}"
+              ],
+              "path": [
+                "realms",
+                "{{realm}}",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            },
+            "description": "A loja concede ARTISAN via outbox. Aguarde alguns segundos após criar a loja e faça login novamente para obter um token que contenha o novo papel."
+          }
+        },
+        {
+          "name": "[LOJA] GET minha loja",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('É a loja criada', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('store_id')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_artisan_store}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/stores/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "stores",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[LOJA] GET loja por ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('ID corresponde à variável', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('store_id')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/stores/{{store_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "stores",
+                "{{store_id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[PRODUTO] POST criar produto",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('product_sku', 'ATELIE-' + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set('product_id', j.id);",
+                  "if (j.variations && j.variations.length) {",
+                  "  pm.collectionVariables.set('product_variation_id', j.variations[0].id);",
+                  "}",
+                  "pm.test('ID do produto recebido', () => pm.expect(j.id).to.be.a('string'));",
+                  "console.log('product_id:', j.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_artisan_store}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/stores/{{store_id}}/products",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "stores",
+                "{{store_id}}",
+                "products"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Vaso artesanal\",\n  \"description\": \"Vaso decorativo feito à mão.\",\n  \"variations\": [\n    {\n      \"price\": 49.9,\n      \"weight\": 0.5,\n      \"length\": 15,\n      \"width\": 15,\n      \"height\": 20,\n      \"sku\": \"{{product_sku}}\",\n      \"stock\": 10,\n      \"color\": \"Terracota\",\n      \"size\": \"Médio\",\n      \"primary\": true\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Usa SKU único gerado automaticamente para permitir repetir o fluxo."
+          }
+        },
+        {
+          "name": "[PRODUTO] GET produto por ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('ID corresponde à variável', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('product_id')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/products/{{product_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "products",
+                "{{product_id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[PRODUTO] GET produtos da loja",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('A resposta contém o produto criado', () => pm.expect(pm.response.json().content.some(p => p.id === pm.collectionVariables.get('product_id'))).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/stores/{{store_id}}/products",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "stores",
+                "{{store_id}}",
+                "products"
               ]
             }
           }
