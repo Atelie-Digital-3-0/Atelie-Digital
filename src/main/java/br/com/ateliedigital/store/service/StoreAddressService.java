@@ -101,5 +101,23 @@ public class StoreAddressService {
         } catch (ZipCodeLookupException exception) {
             // ViaCEP indisponível: mantém os dados informados no formulário.
         }
+
+        validateAddressDetails(address);
+    }
+
+    private void validateAddressDetails(AddressModel address) {
+        if (isBlank(address.getStreet())
+                || isBlank(address.getNeighborhood())
+                || isBlank(address.getCity())
+                || isBlank(address.getState())
+                || address.getState().length() != 2) {
+            throw new VioletedRule(
+                    "Address details are required when zip code lookup is unavailable"
+            );
+        }
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 }
