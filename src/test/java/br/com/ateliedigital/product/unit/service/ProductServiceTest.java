@@ -526,6 +526,83 @@ class ProductServiceTest {
     }
 
     @Test
+    void shouldReplaceVariationImagesWhenUpdatingVariation() {
+        ProductRequests.UpdateProductVariationRequest request =
+                new ProductRequests.UpdateProductVariationRequest(
+                        new BigDecimal("75.00"),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null
+                );
+        MockMultipartFile replacement = new MockMultipartFile(
+                "images",
+                "vaso-atualizado.png",
+                MediaType.IMAGE_PNG_VALUE,
+                new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47}
+        );
+        ProductImageModel oldImage = new ProductImageModel();
+        oldImage.setId(UUID.randomUUID());
+        oldImage.setStorageKey("products/old-image.png");
+        ProductImageModel newImage = new ProductImageModel();
+        newImage.setId(UUID.randomUUID());
+        ProductResponses.ProductImageResponse newImageResponse =
+                new ProductResponses.ProductImageResponse(
+                        newImage.getId(),
+                        "http://localhost/new-image.png",
+                        0,
+                        null
+                );
+
+        when(productRepository.findActiveById(productId))
+                .thenReturn(Optional.of(product));
+        mockStoreOwnedBy(artisanId);
+        when(variationRepository.findActiveById(variationId))
+                .thenReturn(Optional.of(variation));
+        when(imageRepository.findActiveByVariationId(variationId))
+                .thenReturn(List.of(oldImage), List.of(), List.of(newImage));
+        when(storageService.upload(
+                replacement,
+                "products/" + productId + "/variations/" + variationId
+        )).thenReturn("products/new-image.png");
+        when(imageRepository.saveAll(anyList()))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(productMapper.toResponse(product)).thenReturn(response);
+        when(variationRepository.findActiveByProductId(productId))
+                .thenReturn(List.of(variation));
+        when(variationMapper.toResponse(variation))
+                .thenReturn(variationResponse);
+        when(imageMapper.toResponse(any(ProductImageModel.class)))
+                .thenReturn(newImageResponse);
+
+        ProductResponses.ProductResponse updated =
+                productService.updateVariation(
+                        artisanId,
+                        productId,
+                        variationId,
+                        request,
+                        List.of(replacement)
+                );
+
+        assertNotNull(updated);
+        assertTrue(oldImage.isDeleted());
+        verify(variationMapper).updateEntity(request, variation);
+        verify(storageService).upload(eq(replacement), anyString());
+        verify(outboxManagement).enqueue(
+                eq("PRODUCT"),
+                eq(productId),
+                eq(StorageObjectDeletionHandler.EVENT_TYPE),
+                eq(new StorageObjectDeletionPayload("products/old-image.png"))
+        );
+        verify(imageRepository, times(2)).saveAll(anyList());
+    }
+
+    @Test
     void shouldRejectVariationUpdateWhenVariationBelongsToAnotherProduct() {
         UUID anotherProductId = UUID.randomUUID();
 
@@ -612,6 +689,68 @@ class ProductServiceTest {
 
         verify(variationRepository).saveAll(List.of(variation));
         verify(productRepository).save(product);
+    }
+
+    @Test
+    void shouldDeleteVariationAndPromoteAnotherPrimary() {
+        ProductVariationModel nextVariation = new ProductVariationModel();
+        nextVariation.setId(UUID.randomUUID());
+        nextVariation.setProduct(product);
+        nextVariation.setPrimary(false);
+
+        ProductImageModel image = new ProductImageModel();
+        image.setVariation(variation);
+        image.setStorageKey("products/" + productId
+                + "/variations/" + variationId + "/image.png");
+
+        when(productRepository.findActiveById(productId))
+                .thenReturn(Optional.of(product));
+        mockStoreOwnedBy(artisanId);
+        when(variationRepository.findActiveById(variationId))
+                .thenReturn(Optional.of(variation));
+        when(variationRepository.findActiveByProductId(productId))
+                .thenReturn(List.of(variation, nextVariation));
+        when(imageRepository.findActiveByVariationId(variationId))
+                .thenReturn(List.of(image));
+
+        productService.deleteVariation(artisanId, productId, variationId);
+
+        assertTrue(variation.isDeleted());
+        assertTrue(image.isDeleted());
+        assertTrue(nextVariation.isPrimary());
+        verify(variationRepository).save(nextVariation);
+        verify(variationRepository).save(variation);
+        verify(imageRepository).saveAll(List.of(image));
+        verify(outboxManagement).enqueue(
+                eq("PRODUCT"),
+                eq(productId),
+                eq(StorageObjectDeletionHandler.EVENT_TYPE),
+                eq(new StorageObjectDeletionPayload(image.getStorageKey()))
+        );
+    }
+
+    @Test
+    void shouldRejectDeletingTheLastActiveVariation() {
+        when(productRepository.findActiveById(productId))
+                .thenReturn(Optional.of(product));
+        mockStoreOwnedBy(artisanId);
+        when(variationRepository.findActiveById(variationId))
+                .thenReturn(Optional.of(variation));
+        when(variationRepository.findActiveByProductId(productId))
+                .thenReturn(List.of(variation));
+
+        assertThrows(
+                VioletedRule.class,
+                () -> productService.deleteVariation(
+                        artisanId,
+                        productId,
+                        variationId
+                )
+        );
+
+        assertFalse(variation.isDeleted());
+        verifyNoInteractions(imageRepository);
+        verify(variationRepository, never()).save(any());
     }
 
     @Test
@@ -747,6 +886,39 @@ class ProductServiceTest {
         verify(storageService).upload(eq(first), anyString());
         verify(storageService).upload(eq(second), anyString());
         verify(imageRepository).saveAll(anyList());
+    }
+
+    @Test
+    void shouldAcceptExactlyMaximumImagesForVariation() {
+        when(productRepository.findActiveById(productId))
+                .thenReturn(Optional.of(product));
+        mockStoreOwnedBy(artisanId);
+        when(variationRepository.findActiveById(variationId))
+                .thenReturn(Optional.of(variation));
+        when(imageRepository.findActiveByVariationId(variationId))
+                .thenReturn(List.of());
+        when(storageService.upload(any(), anyString()))
+                .thenAnswer(invocation -> "products/" + productId + "/" +
+                        ((org.springframework.web.multipart.MultipartFile) invocation.getArgument(0)).getOriginalFilename());
+        when(imageRepository.saveAll(anyList()))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(imageMapper.toResponse(any(ProductImageModel.class)))
+                .thenAnswer(invocation -> new ProductResponses.ProductImageResponse(
+                        UUID.randomUUID(), "http://localhost/image", 0, null));
+
+        List<org.springframework.web.multipart.MultipartFile> images = java.util.stream.IntStream
+                .range(0, ProductService.MAX_IMAGES_PER_VARIATION)
+                .mapToObj(index -> (org.springframework.web.multipart.MultipartFile) new MockMultipartFile(
+                        "images", "image-" + index + ".png", MediaType.IMAGE_PNG_VALUE,
+                        new byte[]{1, 2, 3}))
+                .toList();
+
+        List<ProductResponses.ProductImageResponse> result = productService.addImages(
+                artisanId, productId, variationId, images);
+
+        assertEquals(ProductService.MAX_IMAGES_PER_VARIATION, result.size());
+        verify(storageService, times(ProductService.MAX_IMAGES_PER_VARIATION))
+                .upload(any(), anyString());
     }
 
     @Test

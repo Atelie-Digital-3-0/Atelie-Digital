@@ -4,6 +4,11 @@ import br.com.ateliedigital.accounts.AccountManagement;
 import br.com.ateliedigital.product.dto.requests.ProductRequests;
 import br.com.ateliedigital.product.dto.responses.ProductResponses;
 import br.com.ateliedigital.product.service.ProductService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Encoding;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -32,30 +37,6 @@ public class ProductController {
         this.productService = productService;
     }
 
-    @PostMapping("/stores/{storeId}/products")
-    @PreAuthorize("hasRole('ARTISAN')")
-    public ResponseEntity<ProductResponses.ProductResponse> create(
-            JwtAuthenticationToken authentication,
-            @PathVariable UUID storeId,
-            @Valid @RequestBody ProductRequests.CreateProductRequest request
-    ) {
-        UUID artisanId = AccountManagement.keycloakId(authentication);
-
-        ProductResponses.ProductResponse response =
-                productService.createProduct(
-                        artisanId,
-                        storeId,
-                        request
-                );
-
-        URI uri = ServletUriComponentsBuilder.fromCurrentContextPath()
-                .path("/api/products/{productId}")
-                .buildAndExpand(response.id())
-                .toUri();
-
-        return ResponseEntity.created(uri).body(response);
-    }
-
     @PostMapping(
             value = "/stores/{storeId}/products",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE
@@ -64,6 +45,17 @@ public class ProductController {
     public ResponseEntity<ProductResponses.ProductResponse> createWithImages(
             JwtAuthenticationToken authentication,
             @PathVariable UUID storeId,
+            @Parameter(description = "Dados do produto e das variações em JSON. imageIndexes referencia os arquivos do campo images, começando em zero.")
+            @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    required = true,
+                    content = @Content(
+                            mediaType = MediaType.MULTIPART_FORM_DATA_VALUE,
+                            encoding = @Encoding(
+                                    name = "request",
+                                    contentType = MediaType.APPLICATION_JSON_VALUE
+                            )
+                    )
+            )
             @Valid @RequestPart("request")
             ProductRequests.CreateProductRequest request,
             @RequestPart(value = "images", required = false)
@@ -106,7 +98,7 @@ public class ProductController {
             ) Pageable pageable
     ) {
         return ResponseEntity.ok(
-                productService.getAvailableProductsByStore(storeId, pageable)
+                productService.getProductsByStore(storeId, pageable)
         );
     }
 
@@ -129,15 +121,29 @@ public class ProductController {
     }
 
     @PatchMapping(
-            "/products/{productId}/variations/{variationId}"
+            value = "/products/{productId}/variations/{variationId}",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE
     )
     @PreAuthorize("hasRole('ARTISAN')")
     public ResponseEntity<ProductResponses.ProductResponse> updateVariation(
             JwtAuthenticationToken authentication,
             @PathVariable UUID productId,
             @PathVariable UUID variationId,
-            @Valid @RequestBody
-            ProductRequests.UpdateProductVariationRequest request
+            @Parameter(description = "Informe somente os campos da variação que deseja alterar; campos omitidos ou null permanecem iguais. Se images for enviado, substitui as imagens atuais dessa variação.")
+            @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    required = true,
+                    content = @Content(
+                            mediaType = MediaType.MULTIPART_FORM_DATA_VALUE,
+                            encoding = @Encoding(
+                                    name = "request",
+                                    contentType = MediaType.APPLICATION_JSON_VALUE
+                            )
+                    )
+            )
+            @Valid @RequestPart("request")
+            ProductRequests.UpdateProductVariationRequest request,
+            @RequestPart(value = "images", required = false)
+            List<MultipartFile> images
     ) {
         UUID artisanId = AccountManagement.keycloakId(authentication);
 
@@ -146,20 +152,68 @@ public class ProductController {
                         artisanId,
                         productId,
                         variationId,
-                        request
+                        request,
+                        images
                 )
         );
     }
 
     @DeleteMapping("/products/{productId}")
     @PreAuthorize("hasRole('ARTISAN')")
+    @Operation(
+            summary = "Excluir um produto completo",
+            description = "Marca o produto, todas as suas variações e imagens como excluídos. A remoção dos arquivos de imagem do storage é processada em segundo plano.",
+            responses = @ApiResponse(
+                    responseCode = "204",
+                    description = "Produto excluído com sucesso"
+            )
+    )
     public ResponseEntity<Void> delete(
             JwtAuthenticationToken authentication,
+            @Parameter(description = "ID do produto a excluir")
             @PathVariable UUID productId
     ) {
         UUID artisanId = AccountManagement.keycloakId(authentication);
 
         productService.deleteProduct(artisanId, productId);
+
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/products/{productId}/variations/{variationId}")
+    @PreAuthorize("hasRole('ARTISAN')")
+    @Operation(
+            summary = "Excluir somente uma variação",
+            description = "Marca a variação e suas imagens como excluídas e agenda a remoção dos arquivos do storage. Se a variação excluída for a principal, outra variação ativa será promovida. Não permite excluir a última variação ativa do produto.",
+            responses = {
+                    @ApiResponse(
+                            responseCode = "204",
+                            description = "Variação excluída com sucesso"
+                    ),
+                    @ApiResponse(
+                            responseCode = "404",
+                            description = "Produto ou variação não encontrado"
+                    ),
+                    @ApiResponse(
+                            responseCode = "409",
+                            description = "Não é permitido excluir a última variação ativa do produto"
+                    )
+            }
+    )
+    public ResponseEntity<Void> deleteVariation(
+            JwtAuthenticationToken authentication,
+            @Parameter(description = "ID do produto que contém a variação")
+            @PathVariable UUID productId,
+            @Parameter(description = "ID da variação a excluir")
+            @PathVariable UUID variationId
+    ) {
+        UUID artisanId = AccountManagement.keycloakId(authentication);
+
+        productService.deleteVariation(
+                artisanId,
+                productId,
+                variationId
+        );
 
         return ResponseEntity.noContent().build();
     }
@@ -183,9 +237,21 @@ public class ProductController {
 
     @DeleteMapping("/products/{productId}/images")
     @PreAuthorize("hasRole('ARTISAN')")
+    @Operation(
+            summary = "Excluir imagens selecionadas do produto",
+            description = "Exclui uma ou mais imagens pertencentes ao produto, mesmo que estejam em variações diferentes. Repita o parâmetro imageIds para cada imagem. A remoção dos arquivos do storage é processada em segundo plano.",
+            responses = @ApiResponse(
+                    responseCode = "204",
+                    description = "Imagens excluídas com sucesso"
+            )
+    )
     public ResponseEntity<Void> deleteImage(
             JwtAuthenticationToken authentication,
+            @Parameter(description = "ID do produto ao qual as imagens pertencem")
             @PathVariable UUID productId,
+            @Parameter(
+                    description = "IDs das imagens a excluir. Envie o parâmetro repetido para excluir várias; exemplo: ?imageIds=<uuid1>&imageIds=<uuid2>."
+            )
             @RequestParam List<UUID> imageIds
     ) {
         UUID artisanId = AccountManagement.keycloakId(authentication);
@@ -222,10 +288,21 @@ public class ProductController {
             "/products/{productId}/variations/{variationId}/images/{imageId}"
     )
     @PreAuthorize("hasRole('ARTISAN')")
+    @Operation(
+            summary = "Excluir uma imagem específica de uma variação",
+            description = "Exclui somente a imagem indicada, após validar que ela pertence à variação e ao produto informados. A remoção do arquivo do storage é processada em segundo plano.",
+            responses = @ApiResponse(
+                    responseCode = "204",
+                    description = "Imagem excluída com sucesso"
+            )
+    )
     public ResponseEntity<Void> deleteImage(
             JwtAuthenticationToken authentication,
+            @Parameter(description = "ID do produto")
             @PathVariable UUID productId,
+            @Parameter(description = "ID da variação que contém a imagem")
             @PathVariable UUID variationId,
+            @Parameter(description = "ID da imagem específica a excluir")
             @PathVariable UUID imageId
     ) {
         UUID artisanId = AccountManagement.keycloakId(authentication);

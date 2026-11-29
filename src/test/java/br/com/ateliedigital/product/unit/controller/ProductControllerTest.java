@@ -30,6 +30,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -136,6 +137,22 @@ class ProductControllerTest {
     }
 
     @Test
+    void shouldDeleteOnlyOneProductVariation() throws Exception {
+        mockMvc.perform(delete(
+                        "/api/products/{productId}/variations/{variationId}",
+                        productId,
+                        variationId
+                ).principal(authentication))
+                .andExpect(status().isNoContent());
+
+        verify(productService).deleteVariation(
+                artisanId,
+                productId,
+                variationId
+        );
+    }
+
+    @Test
     void shouldCreateProductWithImagesInOneMultipartRequest() throws Exception {
         UUID storeId = UUID.randomUUID();
 
@@ -231,6 +248,108 @@ class ProductControllerTest {
     }
 
     @Test
+    void shouldPatchProductDetails() throws Exception {
+        UUID storeId = UUID.randomUUID();
+        ProductResponses.ProductResponse response =
+                new ProductResponses.ProductResponse(
+                        productId,
+                        storeId,
+                        "Vaso atualizado",
+                        "Nova descrição",
+                        List.of(),
+                        null,
+                        null
+                );
+
+        when(productService.updateProduct(
+                eq(artisanId),
+                eq(productId),
+                any(ProductRequests.UpdateProductRequest.class)
+        )).thenReturn(response);
+
+        mockMvc.perform(patch("/api/products/{productId}", productId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Vaso atualizado",
+                                  "description": "Nova descrição"
+                                }
+                                """)
+                        .principal(authentication))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Vaso atualizado"));
+
+        verify(productService).updateProduct(
+                eq(artisanId),
+                eq(productId),
+                any(ProductRequests.UpdateProductRequest.class)
+        );
+    }
+
+    @Test
+    void shouldPatchProductVariation() throws Exception {
+        UUID storeId = UUID.randomUUID();
+        MockMultipartFile requestPart = new MockMultipartFile(
+                "request",
+                "",
+                MediaType.APPLICATION_JSON_VALUE,
+                """
+                        {
+                          "price": 75.00,
+                          "stock": 20
+                        }
+                        """.getBytes(StandardCharsets.UTF_8)
+        );
+        MockMultipartFile image = new MockMultipartFile(
+                "images",
+                "vaso-atualizado.png",
+                MediaType.IMAGE_PNG_VALUE,
+                new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47}
+        );
+        ProductResponses.ProductResponse response =
+                new ProductResponses.ProductResponse(
+                        productId,
+                        storeId,
+                        "Vaso artesanal",
+                        "Vaso produzido manualmente",
+                        List.of(),
+                        null,
+                        null
+                );
+
+        when(productService.updateVariation(
+                eq(artisanId),
+                eq(productId),
+                eq(variationId),
+                any(ProductRequests.UpdateProductVariationRequest.class),
+                anyList()
+        )).thenReturn(response);
+
+        mockMvc.perform(multipart(
+                        "/api/products/{productId}/variations/{variationId}",
+                        productId,
+                        variationId
+                )
+                        .file(requestPart)
+                        .file(image)
+                        .with(request -> {
+                            request.setMethod("PATCH");
+                            return request;
+                        })
+                        .principal(authentication))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(productId.toString()));
+
+        verify(productService).updateVariation(
+                eq(artisanId),
+                eq(productId),
+                eq(variationId),
+                any(ProductRequests.UpdateProductVariationRequest.class),
+                anyList()
+        );
+    }
+
+    @Test
     void shouldSearchProductsWithFilters() {
         UUID storeId = UUID.randomUUID();
         UUID categoryId = UUID.randomUUID();
@@ -282,7 +401,7 @@ class ProductControllerTest {
     }
 
     @Test
-    void shouldListAvailableProductsForStoreVitrine() {
+    void shouldListActiveProductsForStoreIncludingOutOfStock() {
         UUID storeId = UUID.randomUUID();
         org.springframework.data.domain.PageRequest pageable =
                 org.springframework.data.domain.PageRequest.of(0, 20);
@@ -298,7 +417,7 @@ class ProductControllerTest {
                         null
                 );
 
-        when(productService.getAvailableProductsByStore(storeId, pageable))
+        when(productService.getProductsByStore(storeId, pageable))
                 .thenReturn(new PageImpl<>(List.of(response)));
 
         org.springframework.http.ResponseEntity<
@@ -317,6 +436,6 @@ class ProductControllerTest {
                 result.getBody().getContent().getFirst().id()
         );
 
-        verify(productService).getAvailableProductsByStore(storeId, pageable);
+        verify(productService).getProductsByStore(storeId, pageable);
     }
 }

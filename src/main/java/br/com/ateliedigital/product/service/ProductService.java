@@ -29,8 +29,10 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -100,6 +102,15 @@ public class ProductService {
                 variation -> validateSku(variation.sku())
         );
 
+        List<MultipartFile> imageFiles = images == null ? List.of() : images;
+        boolean hasImageAssignments = request.variations().stream()
+                .anyMatch(variation -> variation.imageIndexes() != null
+                        && !variation.imageIndexes().isEmpty());
+
+        if (hasImageAssignments) {
+            validateImageAssignments(request.variations(), imageFiles);
+        }
+
         ProductModel product = productMapper.toEntity(request);
         product.setStoreId(storeId);
 
@@ -114,23 +125,83 @@ public class ProductService {
 
         variationRepository.saveAll(variations);
 
-        if (images != null && !images.isEmpty()) {
-            ProductVariationModel primaryVariation = variations.stream()
-                    .filter(ProductVariationModel::isPrimary)
-                    .findFirst()
-                    .orElseThrow(() -> new VioletedRule(
-                            "The product must have a primary variation"
-                    ));
+        if (!imageFiles.isEmpty()) {
+            if (hasImageAssignments) {
+                for (int variationIndex = 0;
+                     variationIndex < request.variations().size();
+                     variationIndex++) {
+                    List<Integer> imageIndexes = request.variations()
+                            .get(variationIndex).imageIndexes();
+                    if (imageIndexes == null || imageIndexes.isEmpty()) {
+                        continue;
+                    }
 
-            addImages(
-                    artisanId,
-                    savedProduct.getId(),
-                    primaryVariation.getId(),
-                    images
-            );
+                    List<MultipartFile> variationImages = imageIndexes.stream()
+                            .map(imageFiles::get)
+                            .toList();
+                    addImages(
+                            artisanId,
+                            savedProduct.getId(),
+                            variations.get(variationIndex).getId(),
+                            variationImages
+                    );
+                }
+            } else {
+                // Compatibility for requests that omit imageIndexes: attach
+                // all files to the primary variation, as before.
+                ProductVariationModel primaryVariation = variations.stream()
+                        .filter(ProductVariationModel::isPrimary)
+                        .findFirst()
+                        .orElseThrow(() -> new VioletedRule(
+                                "The product must have a primary variation"
+                        ));
+                addImages(
+                        artisanId,
+                        savedProduct.getId(),
+                        primaryVariation.getId(),
+                        imageFiles
+                );
+            }
         }
 
         return toResponse(savedProduct);
+    }
+
+    private void validateImageAssignments(
+            List<ProductRequests.ProductVariationRequest> variations,
+            List<MultipartFile> images
+    ) {
+        if (images.isEmpty()) {
+            throw new VioletedRule(
+                    "Image indexes were provided but no image files were uploaded"
+            );
+        }
+
+        Set<Integer> assignedIndexes = new HashSet<>();
+        for (ProductRequests.ProductVariationRequest variation : variations) {
+            List<Integer> indexes = variation.imageIndexes();
+            if (indexes == null) {
+                continue;
+            }
+            for (Integer index : indexes) {
+                if (index < 0 || index >= images.size()) {
+                    throw new VioletedRule(
+                            "Image index " + index + " is outside the uploaded images array"
+                    );
+                }
+                if (!assignedIndexes.add(index)) {
+                    throw new VioletedRule(
+                            "Each uploaded image can be assigned to only one variation"
+                    );
+                }
+            }
+        }
+
+        if (assignedIndexes.size() != images.size()) {
+            throw new VioletedRule(
+                    "Every uploaded image must be assigned to a variation"
+            );
+        }
     }
 
     /**
@@ -189,6 +260,26 @@ public class ProductService {
             UUID variationId,
             ProductRequests.UpdateProductVariationRequest request
     ) {
+        return updateVariation(
+                artisanId,
+                productId,
+                variationId,
+                request,
+                null
+        );
+    }
+
+    /**
+     * Partially updates a variation and replaces its images when files are supplied.
+     */
+    @Transactional
+    public ProductResponses.ProductResponse updateVariation(
+            UUID artisanId,
+            UUID productId,
+            UUID variationId,
+            ProductRequests.UpdateProductVariationRequest request,
+            List<MultipartFile> replacementImages
+    ) {
         ProductModel product = findActiveProduct(productId);
         validateProductOwnership(product, artisanId);
 
@@ -228,7 +319,55 @@ public class ProductService {
 
         variationRepository.save(variation);
 
+        replaceImagesIfProvided(
+                artisanId,
+                productId,
+                variationId,
+                replacementImages
+        );
+
         return toResponse(product);
+    }
+
+    private void replaceImagesIfProvided(
+            UUID artisanId,
+            UUID productId,
+            UUID variationId,
+            List<MultipartFile> replacementImages
+    ) {
+        if (replacementImages == null || replacementImages.isEmpty()) {
+            return;
+        }
+
+        List<MultipartFile> selectedImages = replacementImages.stream()
+                .filter(image -> image != null && !image.isEmpty())
+                .toList();
+        if (selectedImages.isEmpty()) {
+            return;
+        }
+
+        if (selectedImages.size() > MAX_IMAGES_PER_VARIATION) {
+            throw new VioletedRule(
+                    "A product variation can have at most "
+                            + MAX_IMAGES_PER_VARIATION
+                            + " images"
+            );
+        }
+
+        List<ProductImageModel> currentImages =
+                imageRepository.findActiveByVariationId(variationId);
+        for (ProductImageModel image : currentImages) {
+            image.setDeleted(true);
+            enqueueObjectDeletion(image.getStorageKey(), productId);
+        }
+        imageRepository.saveAll(currentImages);
+
+        addImages(
+                artisanId,
+                productId,
+                variationId,
+                selectedImages
+        );
     }
 
     /**
@@ -271,6 +410,55 @@ public class ProductService {
         product.setDeleted(true);
 
         productRepository.save(product);
+    }
+
+    /**
+     * Soft deletes one variation and its images while keeping a primary
+     * variation for the active product.
+     */
+    @Transactional
+    public void deleteVariation(
+            UUID artisanId,
+            UUID productId,
+            UUID variationId
+    ) {
+        ProductModel product = findActiveProduct(productId);
+        validateProductOwnership(product, artisanId);
+
+        ProductVariationModel variation = findActiveVariation(
+                productId,
+                variationId
+        );
+        List<ProductVariationModel> activeVariations =
+                variationRepository.findActiveByProductId(productId);
+
+        if (activeVariations.size() <= 1) {
+            throw new VioletedRule(
+                    "A product must have at least one active variation"
+            );
+        }
+
+        if (variation.isPrimary()) {
+            ProductVariationModel nextPrimary = activeVariations.stream()
+                    .filter(candidate -> !candidate.getId().equals(variationId))
+                    .findFirst()
+                    .orElseThrow(() -> new VioletedRule(
+                            "A product must have a primary variation"
+                    ));
+            nextPrimary.setPrimary(true);
+            variationRepository.save(nextPrimary);
+        }
+
+        List<ProductImageModel> images =
+                imageRepository.findActiveByVariationId(variationId);
+        for (ProductImageModel image : images) {
+            image.setDeleted(true);
+            enqueueObjectDeletion(image.getStorageKey(), productId);
+        }
+        imageRepository.saveAll(images);
+
+        variation.setDeleted(true);
+        variationRepository.save(variation);
     }
 
 

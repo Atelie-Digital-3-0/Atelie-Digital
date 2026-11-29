@@ -73,6 +73,30 @@ services:
       keycloak-db:
         condition: service_healthy
 
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    restart: unless-stopped
+    command: [ "server", "/data", "--console-address", ":9001" ]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:?defina MINIO_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:?defina MINIO_SECRET_KEY}
+    ports:
+      # Mantém a API S3 e o console acessíveis apenas localmente; publique via proxy se necessário.
+      - "127.0.0.1:${MINIO_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - minio-storage-data:/data
+
+  minio-init:
+    image: cgr.dev/chainguard/minio-client:latest
+    depends_on:
+      - minio
+    environment:
+      MC_HOST_local: http://${MINIO_ACCESS_KEY}:${MINIO_SECRET_KEY}@minio:9000
+    command: [ "mb", "--ignore-existing", "local/${MINIO_BUCKET:-atelie-media}" ]
+    restart: on-failure
+
 volumes:
   postgres-data:
   keycloak-db-data:
+  minio-storage-data:
