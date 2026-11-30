@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Ateliê Digital — Carrinho",
-    "description": "Endpoints de docs/carrinho.md contra os serviços locais (app :8080, Keycloak :8180). O carrinho valida os produtos no catálogo real (módulo product): a pasta 2 cria/reutiliza a loja do artesão e cadastra um produto com 2 variações (estoque 10 e 5), cujos IDs alimentam as demais pastas. Rode as pastas em ordem. A criação da loja envia postman/fixtures/loja.png como image/banner: no Postman, defina a pasta postman/ como working directory; no Newman, use --working-dir postman.",
+    "description": "Endpoints de docs/carrinho.md contra os serviços locais (app :8080, Keycloak :8180). O carrinho valida os produtos no catálogo real (módulo product): a pasta 2 cria/reutiliza a loja do artesão e cadastra um produto com 2 variações (estoque 10 e 5), cujos IDs alimentam as demais pastas. Rode as pastas em ordem. A criação da loja envia postman/fixtures/loja.png como image/banner: no Postman, defina a pasta postman/ como working directory; no Newman, use --working-dir postman. Se tudo responder 403 ACCOUNT_INCOMPLETE ou o cadastro der 409 'Email is already registered', o Keycloak foi recriado (novos sub) com o Postgres antigo: alinhe accounts.accounts.keycloak_id com o sub do token ou zere o volume do Postgres.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -744,7 +744,7 @@
                   "pm.test('Status 200', () => pm.response.to.have.status(200));",
                   "const j = pm.response.json();",
                   "pm.test('2 itens', () => pm.expect(j.total_items).to.eql(2));",
-                  "pm.test('verified', () => pm.expect(j.verified).to.be.true);",
+                  "pm.test('Sem campo verified (carrinho sempre conferido em processo)', () => pm.expect(j).to.not.have.property('verified'));",
                   "pm.test('Total = 3 x 49.90 + 1 x 15.00', () => pm.expect(Number(j.total_price)).to.eql(164.7));"
                 ]
               }
@@ -1102,7 +1102,7 @@
           ]
         },
         {
-          "name": "GET como ADMIN -> 403",
+          "name": "GET como ADMIN (+CLIENT no realm dev) -> 200",
           "request": {
             "method": "GET",
             "header": [],
@@ -1116,7 +1116,7 @@
                 "carts"
               ]
             },
-            "description": "",
+            "description": "No realm dev, admin@atelie.dev tem ADMIN e CLIENT, então passa no hasAnyRole('CLIENT','ARTISAN'). O 403 para quem é só ADMIN é coberto por CartApiIntegrationTest.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -1134,7 +1134,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status 403', () => pm.response.to.have.status(403));"
+                  "pm.test('Status 200 (papel CLIENT também presente)', () => pm.response.to.have.status(200));"
                 ]
               }
             }
@@ -1351,7 +1351,7 @@
                 "items"
               ]
             },
-            "description": "Stub: variante 101 tem estoque 10.",
+            "description": "Variação 1 tem estoque 10.",
             "auth": {
               "type": "bearer",
               "bearer": [
