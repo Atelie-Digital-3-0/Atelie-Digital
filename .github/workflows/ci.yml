@@ -16,6 +16,14 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    # O .env nao vai para o repositorio: estas propriedades nao tem default no application.yml e
+    # sem elas o contexto Spring nao sobe. Valores ficticios (os testes usam Testcontainers/mocks).
+    env:
+      MINIO_ACCESS_KEY: ci-minio-access
+      MINIO_SECRET_KEY: ci-minio-secret
+      ABACATEPAY_TOKEN: ci-abacatepay-token
+      ABACATEPAY_WEBHOOK_SECRET: ci-abacatepay-webhook-secret-0123456789
+      ABACATEPAY_WEBHOOK_SIGNING_KEY: ci-abacatepay-webhook-signing-key
     steps:
       - uses: actions/checkout@v4
 
