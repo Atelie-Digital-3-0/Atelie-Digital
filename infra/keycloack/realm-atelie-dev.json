@@ -147,6 +147,7 @@
   ],
   "users": [
     {
+      "id": "37c58e55-29d3-4da1-a6e9-3b42bfc684b1",
       "username": "cliente@atelie.dev",
       "email": "cliente@atelie.dev",
       "emailVerified": true,
@@ -166,6 +167,7 @@
       ]
     },
     {
+      "id": "5c7d9788-ccdc-4985-b17d-c2b7e68768eb",
       "username": "artesao@atelie.dev",
       "email": "artesao@atelie.dev",
       "emailVerified": true,
@@ -186,6 +188,7 @@
       ]
     },
     {
+      "id": "5de7ccee-b650-4608-bc44-e0cb994f30ff",
       "username": "admin@atelie.dev",
       "email": "admin@atelie.dev",
       "emailVerified": true,
