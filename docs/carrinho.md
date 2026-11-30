@@ -58,17 +58,15 @@ O teste `ModularityTests` (Spring Modulith) confirma que o módulo respeita as f
 
 ## Validação de integridade do produto
 
-O `CatalogHttpClient` chama `GET {CATALOG_API_BASE_URL}/products/variations/{id}`, que responde com o `ProductVariationDetail` da catalog-api, e classifica o resultado assim:
+O `ProductModuleCatalog` consulta o catálogo real do monolito, em processo, pela API pública do módulo `product` (`ProductManagement.findAvailableVariation(UUID)`). Essa consulta só devolve a variação quando a variação e o produto não estão excluídos (`is_deleted = false`) e a loja está ativa. O resultado é classificado assim:
 
 | Situação | Resultado |
 |---|---|
-| 200 com dados consistentes | `Found` (snapshot) |
-| 404 | `Missing` |
-| `is_active=false` ou `is_deleted=true` (se o catálogo enviar) | `Missing` |
-| Id diferente do pedido, sem `product_id`/`store_id`, preço ≤ 0, estoque nulo ou negativo | `Missing` (com log de warning) |
-| 5xx, timeout, corpo inválido | `Failed` (estado desconhecido) |
-
-No `GET` do carrinho, as consultas ao catálogo rodam em paralelo (virtual threads).
+| Variação disponível com dados consistentes | `Found` (snapshot) |
+| Id que não é UUID | `Missing` (sem consultar o banco) |
+| Variação inexistente ou excluída, produto excluído ou loja inativa | `Missing` |
+| Sem `product_id`/`store_id`, preço nulo ou ≤ 0, estoque nulo ou negativo | `Missing` (com log de warning) |
+| Exceção inesperada (ex.: banco indisponível) | `Failed` (estado desconhecido) |
 
 As outras validações:
 
@@ -151,10 +149,8 @@ atelie:
     max-quantity-per-item: 99
     max-distinct-items: 50
     key-prefix: "cart:"
-  catalog:
-    base-url: ${CATALOG_API_BASE_URL:http://localhost:8008/api/v1/catalog}
 ```
-O Redis usa o `spring.data.redis.*` que já existia (`REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`). O `.env.example` ganhou a variável `CATALOG_API_BASE_URL`. O `compose.yaml` ganhou o serviço `redis` (redis:7.4-alpine) e o `pom.xml` ganhou o `spring-boot-starter-data-redis`.
+O Redis usa o `spring.data.redis.*` que já existia (`REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`). O catálogo não precisa de configuração, porque é o módulo `product` do próprio monolito. O `compose.yaml` ganhou o serviço `redis` (redis:7.4-alpine) e o `pom.xml` ganhou o `spring-boot-starter-data-redis`.
 
 ## O que é real e o que é mockado
 
@@ -164,9 +160,7 @@ O Redis usa o `spring.data.redis.*` que já existia (`REDIS_HOST`, `REDIS_PORT`,
 | Postgres (contas) | Real | **Real**: Testcontainers (`PostgresIntegrationTest`, já existia) |
 | Keycloak / JWT | Real | **Mockado**: `SecurityMockMvcRequestPostProcessors.jwt()` via `TestUser` |
 | Keycloak Admin, RabbitMQ, ViaCEP | Real | **Mockados** (`@MockitoBean`, já existia) |
-| Catálogo (`ProductCatalog`) | **HTTP real para a atelie-catalog-api** (não existe módulo de catálogo no monolito) | **Mockado**: `@MockitoBean` em `RedisIntegrationTest`, com um mapa em memória. No `CatalogHttpClientTest`, as respostas HTTP vêm do `MockRestServiceServer`. |
-
-> O carrinho não funciona sozinho em dev: precisa da `atelie-catalog-api` rodando (porta 8008) ou de um stub. Quando o módulo de catálogo existir no monolito, basta criar outra implementação de `ProductCatalog` que delegue a ele.
+| Catálogo (`ProductCatalog`) | **Real**: módulo `product` do monolito, via `ProductManagement` (`ProductModuleCatalog`) | **Mockado**: `@MockitoBean` em `RedisIntegrationTest`, com um mapa em memória. No `ProductModuleCatalogTest`, o `ProductManagement` é mockado. |
 
 ## Testes
 
@@ -175,7 +169,8 @@ O Redis usa o `spring.data.redis.*` que já existia (`REDIS_HOST`, `REDIS_PORT`,
 | `CartServiceTest` | Unitário (Mockito) | 43 | Regras: soma, valores-limite de quantidade/estoque/itens distintos, catálogo fora, reconciliação, remoção |
 | `CartRequestsValidationTest` | Unitário (Bean Validation) | 30 | Classes de equivalência e limites do id (1/64/65) e das quantidades |
 | `CartControllerTest` | Unitário (MockMvc standalone) | 29 | Um caso por status de cada rota, corpos inválidos, `sub` não UUID, id inválido na URL, snake_case |
-| `CatalogHttpClientTest` | Unitário (`MockRestServiceServer`) | 22 | 200/404/4xx/5xx, inativo/excluído, limites de preço e estoque, corpo vazio/inválido, lote (ordem, interrupção, exceção) |
+| `ProductModuleCatalogTest` | Unitário (Mockito) | 10 | Variação disponível/indisponível, id não UUID, limites de preço e estoque, dados ausentes, exceção, lote |
+| `ProductManagementTest` | Unitário (Mockito) | 3 | Variação disponível, inexistente/excluída e de loja inativa |
 | `CartMapperTest` | Unitário | 20 | Tabela de decisão do status, arredondamento HALF_EVEN, totais |
 | `CartRepositoryTest` | Unitário (`RedisTemplate` mockado) | 12 | Chave, ordenação, `WATCH/MULTI/EXEC` com retentativas, conflito, interrupção |
 | `CartConfigurationTest`, `CartItemTest`, `CartItemStatusTest`, `ProductCatalogTest`, `CartManagementTest` | Unitário | 13 | JSON do Redis, snapshot, status compráveis, lote padrão, API pública |
@@ -189,15 +184,15 @@ As técnicas, os critérios, a seleção dos dados, a cobertura (100% das linhas
 
 Para rodar só os testes do carrinho:
 ```bash
-./mvnw test -Dtest='Cart*Test,CatalogHttpClientTest,ModularityTests'
+./mvnw test -Dtest='Cart*Test,ProductModuleCatalogTest,ProductManagementTest,ModularityTests'
 ```
 É preciso ter o Docker rodando, por causa do Testcontainers.
 
 ## Como testar manualmente
 
 1. Suba a infraestrutura com `docker compose up -d` (Postgres, Redis, Keycloak, Mailpit). Se a porta 6379 já estiver ocupada, use `REDIS_PORT=6380 docker compose up -d` e exporte o mesmo `REDIS_PORT` para a aplicação.
-2. Suba o catálogo: a `atelie-catalog-api` na porta 8008, ou um stub que responda `GET /api/v1/catalog/products/variations/{id}` com `{"id":101,"product_id":10,"store_id":1,"price":49.9,"stock":10,...}`.
-3. Rode a aplicação com `./mvnw spring-boot:run`.
+2. Rode a aplicação com `./mvnw spring-boot:run`.
+3. Cadastre um produto no catálogo (loja + `POST /api/stores/{storeId}/products`) e anote o `id` de uma variação. A pasta **"2. Preparar catálogo"** da coleção do carrinho faz isso automaticamente.
 4. Obtenha um token (usuários do realm de dev, senha `dev123`):
    ```bash
    TOKEN=$(curl -s -X POST http://localhost:8180/realms/atelie/protocol/openid-connect/token \
@@ -208,10 +203,10 @@ Para rodar só os testes do carrinho:
 6. Chame as rotas:
    ```bash
    curl -X POST localhost:8080/api/carts/items -H "Authorization: Bearer $TOKEN" \
-        -H 'Content-Type: application/json' -d '{"product_variant_id":"101","quantity":2}'
+        -H 'Content-Type: application/json' -d '{"product_variant_id":"<uuid-da-variacao>","quantity":2}'
    curl localhost:8080/api/carts -H "Authorization: Bearer $TOKEN"
    ```
-7. Também há a pasta **"6. Carrinho (CLIENT/ARTISAN)"** na coleção Postman (`postman/atelie-digital.postman_collection.json`), que usa a nova variável `product_variant_id` (padrão `101`).
+7. Coleções Postman: `postman/atelie-carrinho.postman_collection.json` (fluxo completo do carrinho, que cria o próprio produto, e a pasta "6. Catálogo real refletido no carrinho", que exclui uma variação e confere a remoção) e a pasta **"7. Carrinho (CLIENT/ARTISAN)"** de `postman/atelie-digital.postman_collection.json`, que usa a variação `product_variation_id` criada na pasta 6.
 8. Para inspecionar o Redis: `redis-cli HGETALL cart:<sub-do-jwt>` e `redis-cli TTL cart:<sub>` (deve dar `-1`).
 
 ## Status e pendências
@@ -220,4 +215,4 @@ Para rodar só os testes do carrinho:
 - ⚠️ O `ModularityTests` falha por um ciclo entre `accounts`, `exceptions` e `store`, que já existia e não envolve o carrinho.
 - ⚠️ **O teste ponta a ponta contra a aplicação rodando (Keycloak real + stub do catálogo) não foi concluído.** A sessão anterior terminou enquanto o Docker ainda baixava as imagens do Keycloak e do Mailpit. O roteiro está pronto, mas fica no scratchpad da sessão, que pode ser apagado (`catalog_stub.py`, `variants.json`, `e2e.sh`). Convém rodá-lo ou refazer os passos acima manualmente.
 - Nenhum commit foi feito.
-- Possíveis evoluções: bloquear compra da própria loja; trocar o adaptador HTTP por chamada in-process quando o módulo de catálogo existir; cache curto das consultas ao catálogo.
+- Possíveis evoluções: bloquear compra da própria loja; consultar as variações do carrinho em lote (uma query) em vez de uma por item.
