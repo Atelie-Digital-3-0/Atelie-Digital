@@ -22,7 +22,7 @@ As regras de negócio testadas estão descritas em [`carrinho.md`](carrinho.md).
 
 | Nível | Classes | Dependências |
 |---|---|---|
-| **Unitário** (este documento) | `CartServiceTest`, `CartMapperTest`, `CartRepositoryTest`, `CartControllerTest`, `CatalogHttpClientTest`, `CartRequestsValidationTest`, `CartConfigurationTest`, `CartItemTest`, `CartItemStatusTest`, `CartManagementTest`, `ProductCatalogTest` | Nenhuma: não usam Docker, rede ou contexto Spring. |
+| **Unitário** (este documento) | `CartServiceTest`, `CartMapperTest`, `CartRepositoryTest`, `CartControllerTest`, `CartRequestsValidationTest`, `CartConfigurationTest`, `CartItemTest`, `CartItemStatusTest`, `CartManagementTest` | Nenhuma: não usam Docker, rede ou contexto Spring. |
 | Integração | `CartRepositoryIntegrationTest` (Redis real), `CartApiIntegrationTest` (Spring completo + Postgres e Redis reais) | Docker (Testcontainers) |
 
 Nos testes unitários, cada classe é testada isolada das outras:
@@ -39,12 +39,12 @@ Nos testes unitários, cada classe é testada isolada das outras:
 
 | Entrada | Classes válidas | Classes inválidas | Onde |
 |---|---|---|---|
-| Resultado do catálogo | `Found` | `Missing` (inexistente, inativo, excluído ou inconsistente), `Failed` (5xx, 4xx ≠ 404, timeout, corpo vazio ou malformado, exceção) | `CartServiceTest`, `CatalogHttpClientTest` |
+| Consulta ao módulo `product` (`ProductManagement`) | Variação disponível | Variação indisponível (inexistente, excluída ou loja inativa), id que não é UUID | `CartServiceTest` |
 | Estado da variante no carrinho | ainda não está; já está | removida por outra requisição durante a operação | `CartServiceTest` |
 | `product_variant_id` | numérico, UUID, alfanumérico com hífen | vazio, nulo, em branco, `:` (separador de chave do Redis), `*`, espaço, `_`, `/`, não ASCII | `CartRequestsValidationTest`, `CartControllerTest` |
 | Corpo HTTP | JSON válido | JSON malformado, vazio, campo ausente, tipo errado (`"quantity": "dois"`) | `CartControllerTest` |
 | `sub` do JWT | UUID | texto que não é UUID (gera 401) | `CartControllerTest` |
-| Status do item | `AVAILABLE`, `PRICE_CHANGED`, `UNVERIFIED` (compráveis) | `INSUFFICIENT_STOCK` (fora dos totais) | `CartItemStatusTest`, `CartMapperTest` |
+| Status do item | `AVAILABLE`, `PRICE_CHANGED` (compráveis) | `INSUFFICIENT_STOCK` (fora dos totais) | `CartItemStatusTest`, `CartMapperTest` |
 
 **Seleção dos dados:** usamos um representante típico de cada classe. Para as classes inválidas do id, escolhemos caracteres que causariam dano real (`cart:*` como curinga de chave e `/` quebrando a URL), e não caracteres aleatórios.
 
@@ -130,7 +130,6 @@ No CI, o job publica os relatórios `test-reports` (Surefire), `coverage-report`
 | `CartRepositoryTest` | 12 |
 | `CartItemStatusTest` | 4 |
 | `CartConfigurationTest` | 3 |
-| `ProductCatalogTest` | 3 |
 | `CartItemTest` | 2 |
 | `CartManagementTest` | 1 |
 | **Total** | **169** |
