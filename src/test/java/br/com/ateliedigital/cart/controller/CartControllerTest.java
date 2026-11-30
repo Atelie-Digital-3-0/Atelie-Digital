@@ -22,7 +22,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -31,7 +30,6 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -62,7 +60,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * {@link GlobalExceptionHandler} real, para conferir o mapeamento excecao -> status HTTP.
  * <p>
  * Tecnicas: <b>classes de equivalencia</b> dos corpos (valido, malformado, campo ausente, valor fora do dominio)
- * e uma linha por status documentado de cada rota (200/201/204/400/401/404/409/503).
+ * e uma linha por status documentado de cada rota (200/201/204/400/401/404/409).
  * Autenticacao/autorizacao real (401 sem token, 403 por papel) fica no {@code CartApiIntegrationTest}.
  */
 @ExtendWith(MockitoExtension.class)
@@ -106,7 +104,7 @@ class CartControllerTest {
                     new BigDecimal("59.90"), new BigDecimal("49.90"), new BigDecimal("119.80"), 10,
                     CartItemStatus.PRICE_CHANGED, ADDED, ADDED);
             when(cartService.getCart(userId)).thenReturn(new CartResponse(List.of(changed), 1, 2,
-                    new BigDecimal("119.80"), true,
+                    new BigDecimal("119.80"),
                     List.of(new RemovedCartItem("8", RemovalReason.PRODUCT_UNAVAILABLE))));
 
             mockMvc.perform(get(BASE_URL).principal(authentication))
@@ -120,7 +118,6 @@ class CartControllerTest {
                     .andExpect(jsonPath("$.total_items").value(1))
                     .andExpect(jsonPath("$.total_quantity").value(2))
                     .andExpect(jsonPath("$.total_price").value(119.80))
-                    .andExpect(jsonPath("$.verified").value(true))
                     .andExpect(jsonPath("$.removed_items[0].product_variant_id").value("8"))
                     .andExpect(jsonPath("$.removed_items[0].reason").value("PRODUCT_UNAVAILABLE"));
         }
@@ -215,15 +212,6 @@ class CartControllerTest {
                     .andExpect(status().isConflict());
         }
 
-        @Test
-        @DisplayName("503 quando o catalogo esta indisponivel")
-        void catalogUnavailable() throws Exception {
-            when(cartService.addItem(eq(userId), any())).thenThrow(
-                    new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Catalog service unavailable"));
-
-            mockMvc.perform(json(post(BASE_URL + "/items"), "{\"product_variant_id\": \"7\", \"quantity\": 1}"))
-                    .andExpect(status().isServiceUnavailable());
-        }
     }
 
     // =====================================================================================================

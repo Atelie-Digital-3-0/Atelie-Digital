@@ -1,13 +1,13 @@
 package br.com.ateliedigital.support;
 
-import br.com.ateliedigital.cart.integration.catalog.ProductCatalog;
+import br.com.ateliedigital.product.ProductManagement;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
- * Base dos testes de integracao do carrinho: Postgres (contas) e Redis (carrinhos) reais. O catalogo, servico
- * externo, e mockado.
+ * Base dos testes de integracao do carrinho: Postgres (contas) e Redis (carrinhos) reais. A API do modulo product
+ * ({@link ProductManagement}) e mockada para controlar preco, estoque e disponibilidade das variacoes.
  */
 public abstract class RedisIntegrationTest extends PostgresIntegrationTest {
 
@@ -18,5 +18,5 @@ public abstract class RedisIntegrationTest extends PostgresIntegrationTest {
         registry.add("spring.data.redis.password", () -> "");
     }
 
-    @MockitoBean protected ProductCatalog productCatalog;
+    @MockitoBean protected ProductManagement productManagement;
 }
