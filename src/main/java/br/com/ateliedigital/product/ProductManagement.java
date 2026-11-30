@@ -7,6 +7,9 @@ import br.com.ateliedigital.store.StoreManagement;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -33,6 +36,25 @@ public class ProductManagement {
         return variationRepository.findActiveById(variationId)
                 .filter(variation -> isStoreActive(variation.getProduct().getStoreId()))
                 .map(ProductManagement::toDetails);
+    }
+
+    /**
+     * Versao em lote de {@link #findAvailableVariation(UUID)}: uma unica consulta para as variacoes e uma checagem
+     * por loja distinta. Ids ausentes no mapa nao podem ser vendidos.
+     */
+    @Transactional(readOnly = true)
+    public Map<UUID, ProductVariationDetails> findAvailableVariations(Collection<UUID> variationIds) {
+        if (variationIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, Boolean> activeStores = new HashMap<>();
+        Map<UUID, ProductVariationDetails> available = new HashMap<>();
+        for (ProductVariationModel variation : variationRepository.findActiveByIdIn(variationIds)) {
+            if (activeStores.computeIfAbsent(variation.getProduct().getStoreId(), this::isStoreActive)) {
+                available.put(variation.getId(), toDetails(variation));
+            }
+        }
+        return available;
     }
 
     private boolean isStoreActive(UUID storeId) {

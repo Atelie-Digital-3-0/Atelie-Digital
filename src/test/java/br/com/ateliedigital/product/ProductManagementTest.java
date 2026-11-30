@@ -10,6 +10,8 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.util.Optional;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -17,6 +19,8 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
 
 class ProductManagementTest {
 
@@ -68,5 +72,37 @@ class ProductManagementTest {
         doThrow(new ResourceNotFoundException("Store not found")).when(storeManagement).validateActiveStore(storeId);
 
         assertThat(management.findAvailableVariation(variationId)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Lote: devolve so as variacoes de lojas ativas e checa cada loja uma unica vez")
+    void batchFiltersInactiveStoresOnce() {
+        UUID otherVariationId = UUID.randomUUID();
+        UUID inactiveStoreId = UUID.randomUUID();
+        ProductVariationModel sameStore = variation();
+        sameStore.setId(otherVariationId);
+        ProductVariationModel inactive = variation();
+        inactive.setId(UUID.randomUUID());
+        ProductModel inactiveProduct = new ProductModel();
+        inactiveProduct.setId(UUID.randomUUID());
+        inactiveProduct.setStoreId(inactiveStoreId);
+        inactive.setProduct(inactiveProduct);
+        List<UUID> ids = List.of(variationId, otherVariationId, inactive.getId());
+        when(repository.findActiveByIdIn(ids)).thenReturn(List.of(variation(), sameStore, inactive));
+        doThrow(new ResourceNotFoundException("Store not found"))
+                .when(storeManagement).validateActiveStore(inactiveStoreId);
+
+        Map<UUID, ProductVariationDetails> result = management.findAvailableVariations(ids);
+
+        assertThat(result).containsOnlyKeys(variationId, otherVariationId);
+        assertThat(result.get(variationId).price()).isEqualByComparingTo("49.90");
+        verify(storeManagement, times(1)).validateActiveStore(storeId);
+    }
+
+    @Test
+    @DisplayName("Lote vazio nao consulta o banco")
+    void emptyBatch() {
+        assertThat(management.findAvailableVariations(List.of())).isEmpty();
+        verifyNoInteractions(repository, storeManagement);
     }
 }
