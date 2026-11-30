@@ -6,7 +6,7 @@ import br.com.ateliedigital.orders.entities.ShippingQuote;
 import br.com.ateliedigital.orders.enums.PaymentStatus;
 import br.com.ateliedigital.orders.integrations.PaymentGateway;
 import br.com.ateliedigital.orders.integrations.PaymentGatewayException;
-import br.com.ateliedigital.orders.products.InMemoryProductsAdapter;
+import br.com.ateliedigital.product.testsupport.TestProductsAdapter;
 import br.com.ateliedigital.orders.messaging.PaymentExpirationPublisher;
 import br.com.ateliedigital.orders.repositories.CheckoutRepository;
 import br.com.ateliedigital.orders.repositories.PaymentRepository;
@@ -44,14 +44,14 @@ class CheckoutPixServiceJpaTest extends PostgresIntegrationTest {
     private final Instant now = Instant.parse("2026-11-27T12:00:00Z");
 
     private record Fixture(CheckoutDraftServiceImpl drafts, CheckoutPixServiceImpl pix,
-                           PaymentGateway gateway, PaymentExpirationPublisher publisher, InMemoryProductsAdapter stock,
+                           PaymentGateway gateway, PaymentExpirationPublisher publisher, TestProductsAdapter stock,
                            UUID customer, CheckoutRequest request) {}
 
     private Fixture fixture() {
         var customer = UUID.randomUUID();
         var address = UUID.randomUUID();
-        var stock = new InMemoryProductsAdapter();
-        var item = new CheckoutRequest.Item(InMemoryProductsAdapter.PRODUCT_A, null, 1);
+        var stock = new TestProductsAdapter();
+        var item = new CheckoutRequest.Item(TestProductsAdapter.PRODUCT_A, null, 1);
         var catalog = new CheckoutCatalogServiceImpl(stock);
         var store = catalog.resolve(List.of(item)).keySet().iterator().next();
         var quote = new ShippingQuote(customer, store, address, "a".repeat(64), "1", 500,
@@ -99,7 +99,7 @@ class CheckoutPixServiceJpaTest extends PostgresIntegrationTest {
         when(f.gateway().create(any())).thenThrow(new PaymentGatewayException(PaymentGatewayException.Outcome.REJECTED));
         var result = f.pix().issue(draft);
         assertEquals(PaymentStatus.FAILED, result.status());
-        assertEquals(5, f.stock().find(InMemoryProductsAdapter.PRODUCT_A, null).available());
+        assertEquals(5, f.stock().find(TestProductsAdapter.PRODUCT_A, null).available());
         assertEquals("CANCELLED", jdbc.queryForObject("select status from orders.checkouts where id=?",
                 String.class, draft.checkoutId()));
         assertEquals("CANCELLED", jdbc.queryForObject("select status from orders.orders where checkout_id=?",
@@ -128,7 +128,7 @@ class CheckoutPixServiceJpaTest extends PostgresIntegrationTest {
         var replay = f.pix().issue(f.drafts().create(f.customer(), "pix-unknown", f.request()));
         assertEquals(PaymentStatus.CREATION_UNKNOWN, result.status());
         assertEquals(PaymentStatus.CREATION_UNKNOWN, replay.status());
-        assertEquals(4, f.stock().find(InMemoryProductsAdapter.PRODUCT_A, null).available());
+        assertEquals(4, f.stock().find(TestProductsAdapter.PRODUCT_A, null).available());
         assertTrue(jdbc.queryForObject("select reconciliation_required from orders.checkouts where id=?",
                 Boolean.class, draft.checkoutId()));
         verify(f.gateway(), times(1)).create(any());
@@ -145,7 +145,7 @@ class CheckoutPixServiceJpaTest extends PostgresIntegrationTest {
                 new TransactionTemplate(manager), Clock.fixed(now.plusSeconds(20), ZoneOffset.UTC));
         assertEquals(PaymentStatus.PAID, settlement.reconcile(draft.paymentId()));
         assertEquals(PaymentStatus.PAID, settlement.reconcile(draft.paymentId()));
-        assertEquals(4, f.stock().find(InMemoryProductsAdapter.PRODUCT_A, null).available());
+        assertEquals(4, f.stock().find(TestProductsAdapter.PRODUCT_A, null).available());
         assertEquals("PAID", jdbc.queryForObject("select status from orders.checkouts where id=?", String.class, draft.checkoutId()));
         assertEquals("PAID", jdbc.queryForObject("select status from orders.orders where checkout_id=?", String.class, draft.checkoutId()));
         settlement.recordTrustedFee(draft.paymentId(), 10_500, 100);
@@ -168,17 +168,17 @@ class CheckoutPixServiceJpaTest extends PostgresIntegrationTest {
         var settlement = new PaymentSettlementServiceImpl(checkouts, payments, em, f.gateway(), f.stock(),
                 new TransactionTemplate(manager), Clock.fixed(now.plusSeconds(901), ZoneOffset.UTC));
         assertEquals(PaymentStatus.PENDING, settlement.reconcile(draft.paymentId()));
-        assertEquals(4, f.stock().find(InMemoryProductsAdapter.PRODUCT_A, null).available());
+        assertEquals(4, f.stock().find(TestProductsAdapter.PRODUCT_A, null).available());
         when(f.gateway().get("pix_expired")).thenReturn(new PaymentGateway.Observation("pix_expired", "EXPIRED", now.plusSeconds(900)));
         assertEquals(PaymentStatus.EXPIRED, settlement.reconcile(draft.paymentId()));
         assertEquals(PaymentStatus.EXPIRED, settlement.reconcile(draft.paymentId()));
-        assertEquals(5, f.stock().find(InMemoryProductsAdapter.PRODUCT_A, null).available());
+        assertEquals(5, f.stock().find(TestProductsAdapter.PRODUCT_A, null).available());
         assertEquals("CANCELLED", jdbc.queryForObject("select status from orders.checkouts where id=?", String.class, draft.checkoutId()));
         when(f.gateway().get("pix_expired")).thenReturn(new PaymentGateway.Observation("pix_expired", "PAID", now.plusSeconds(900)));
         assertEquals(PaymentStatus.PAID, settlement.reconcile(draft.paymentId()));
         assertEquals("CANCELLED", jdbc.queryForObject("select status from orders.checkouts where id=?", String.class, draft.checkoutId()));
         assertTrue(jdbc.queryForObject("select reconciliation_required from orders.checkouts where id=?", Boolean.class, draft.checkoutId()));
-        assertEquals(5, f.stock().find(InMemoryProductsAdapter.PRODUCT_A, null).available());
+        assertEquals(5, f.stock().find(TestProductsAdapter.PRODUCT_A, null).available());
     }
 
     @Test void manualCancellationWaitsForRemoteFinalityAndIsIdempotent() {
@@ -193,11 +193,11 @@ class CheckoutPixServiceJpaTest extends PostgresIntegrationTest {
         var cancellation = new CheckoutCancellationServiceImpl(checkouts, payments, settlement,
                 new TransactionTemplate(manager), Clock.fixed(now.plusSeconds(20), ZoneOffset.UTC));
         assertEquals(CheckoutStatus.CANCEL_REQUESTED, cancellation.request(f.customer(), draft.checkoutId()));
-        assertEquals(4, f.stock().find(InMemoryProductsAdapter.PRODUCT_A, null).available());
+        assertEquals(4, f.stock().find(TestProductsAdapter.PRODUCT_A, null).available());
         when(f.gateway().get("pix_cancel")).thenReturn(new PaymentGateway.Observation("pix_cancel", "EXPIRED", now.plusSeconds(900)));
         assertEquals(CheckoutStatus.CANCELLED, cancellation.request(f.customer(), draft.checkoutId()));
         assertEquals(CheckoutStatus.CANCELLED, cancellation.request(f.customer(), draft.checkoutId()));
-        assertEquals(5, f.stock().find(InMemoryProductsAdapter.PRODUCT_A, null).available());
+        assertEquals(5, f.stock().find(TestProductsAdapter.PRODUCT_A, null).available());
         assertThrows(RuntimeException.class, () -> cancellation.request(UUID.randomUUID(), draft.checkoutId()));
     }
 }

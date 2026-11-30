@@ -22,9 +22,9 @@ import org.quartz.*;
 @Configuration
 @ConditionalOnProperty(prefix = "atelie.accounts.subaccounts", name = "enabled", havingValue = "true")
 public class SubAccountConfiguration {
-    @Bean SubAccountGateway subAccountGateway(@Value("${atelie.accounts.abacatepay.base-url}") String baseUrl,
-                                              @Value("${atelie.accounts.abacatepay.token}") String token,
-                                              @Value("${atelie.accounts.abacatepay.development:false}") boolean development) {
+    @Bean SubAccountGateway subAccountGateway(@Value("${atelie.integrations.abacatepay.base-url}") String baseUrl,
+                                              @Value("${atelie.integrations.abacatepay.token}") String token,
+                                              @Value("${atelie.integrations.abacatepay.development:false}") boolean development) {
         if (baseUrl.isBlank() || token.isBlank()) throw new IllegalStateException("AbacatePay subaccount credentials required");
         return new AbacatePaySubAccountGateway(RestClient.builder().baseUrl(baseUrl)
                 .defaultHeader("Authorization", "Bearer " + token).build(), development);
@@ -35,9 +35,9 @@ public class SubAccountConfiguration {
         return new SubAccountServiceImpl(ownership, owners, accounts, gateway,
                 new TransactionTemplate(manager), Clock.systemUTC());
     }
-    @Bean WithdrawalGateway withdrawalGateway(@Value("${atelie.accounts.abacatepay.base-url}") String baseUrl,
-                                              @Value("${atelie.accounts.abacatepay.token}") String token,
-                                              @Value("${atelie.accounts.abacatepay.development:false}") boolean development) {
+    @Bean WithdrawalGateway withdrawalGateway(@Value("${atelie.integrations.abacatepay.base-url}") String baseUrl,
+                                              @Value("${atelie.integrations.abacatepay.token}") String token,
+                                              @Value("${atelie.integrations.abacatepay.development:false}") boolean development) {
         if (baseUrl.isBlank() || token.isBlank()) throw new IllegalStateException("AbacatePay withdrawal credentials required");
         return new AbacatePayWithdrawalGateway(RestClient.builder().baseUrl(baseUrl)
                 .defaultHeader("Authorization", "Bearer " + token).build(), development);
@@ -52,7 +52,7 @@ public class SubAccountConfiguration {
     @Bean SubAccountReconciliationService subAccountReconciliationService(StoreOwnership ownership,
             AccountRepository owners, SubAccountRepository accounts, SubAccountGateway gateway,
             PlatformTransactionManager manager,
-            @Value("${atelie.accounts.abacatepay.development:false}") boolean development) {
+            @Value("${atelie.integrations.abacatepay.development:false}") boolean development) {
         return new SubAccountReconciliationServiceImpl(ownership, owners, accounts, gateway,
                 new TransactionTemplate(manager), development);
     }
@@ -71,9 +71,9 @@ public class SubAccountConfiguration {
     @Bean WithdrawalWebhookIngestion withdrawalWebhookIngestion(WithdrawalRepository withdrawals,
             WithdrawalEventRepository events, PlatformTransactionManager manager,
             tools.jackson.databind.ObjectMapper mapper,
-            @Value("${atelie.accounts.abacatepay.webhook-secret}") String secret,
-            @Value("${atelie.accounts.abacatepay.webhook-signing-key}") String signingKey,
-            @Value("${atelie.accounts.abacatepay.development:false}") boolean development) {
+            @Value("${atelie.integrations.abacatepay.webhook-secret}") String secret,
+            @Value("${atelie.integrations.abacatepay.webhook-signing-key}") String signingKey,
+            @Value("${atelie.integrations.abacatepay.development:false}") boolean development) {
         return new WithdrawalWebhookIngestionImpl(withdrawals, events, new TransactionTemplate(manager),
                 mapper, secret, signingKey, development);
     }

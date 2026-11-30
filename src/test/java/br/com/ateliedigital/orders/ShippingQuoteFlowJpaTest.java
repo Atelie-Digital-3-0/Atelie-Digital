@@ -4,7 +4,7 @@ import br.com.ateliedigital.accounts.service.CustomerAddressAccess;
 import br.com.ateliedigital.accounts.service.StorePaymentAccounts;
 import br.com.ateliedigital.orders.dtos.CheckoutRequest;
 import br.com.ateliedigital.orders.integrations.ShippingGateway;
-import br.com.ateliedigital.orders.products.InMemoryProductsAdapter;
+import br.com.ateliedigital.product.testsupport.TestProductsAdapter;
 import br.com.ateliedigital.orders.repositories.CheckoutRepository;
 import br.com.ateliedigital.orders.repositories.ShippingQuoteRepository;
 import br.com.ateliedigital.orders.services.CheckoutCatalogServiceImpl;
@@ -39,10 +39,10 @@ class ShippingQuoteFlowJpaTest extends PostgresIntegrationTest {
         var now = Instant.parse("2026-11-27T12:00:00Z");
         var customer = UUID.randomUUID();
         var address = UUID.randomUUID();
-        var stock = new InMemoryProductsAdapter();
+        var stock = new TestProductsAdapter();
         var catalog = new CheckoutCatalogServiceImpl(stock);
-        var items = List.of(new CheckoutRequest.Item(InMemoryProductsAdapter.PRODUCT_A, null, 1),
-                new CheckoutRequest.Item(InMemoryProductsAdapter.PRODUCT_B, InMemoryProductsAdapter.SKU_B, 1));
+        var items = List.of(new CheckoutRequest.Item(TestProductsAdapter.PRODUCT_A, null, 1),
+                new CheckoutRequest.Item(TestProductsAdapter.PRODUCT_B, TestProductsAdapter.SKU_B, 1));
         var groups = catalog.resolve(items);
         var destinations = mock(CustomerAddressAccess.class);
         when(destinations.destination(customer, address)).thenReturn(new CustomerAddressAccess.Destination("60000000", "destination"));

@@ -3,7 +3,7 @@ package br.com.ateliedigital.orders.services;
 import br.com.ateliedigital.accounts.service.StorePaymentAccounts;
 import br.com.ateliedigital.orders.dtos.CheckoutRequest;
 import br.com.ateliedigital.orders.entities.*;
-import br.com.ateliedigital.orders.products.StockReservations;
+import br.com.ateliedigital.product.api.StockReservations;
 import br.com.ateliedigital.orders.repositories.CheckoutRepository;
 import br.com.ateliedigital.orders.repositories.ShippingQuoteRepository;
 import jakarta.persistence.EntityManager;

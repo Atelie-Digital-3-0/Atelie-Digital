@@ -6,7 +6,7 @@ import br.com.ateliedigital.orders.integrations.PaymentGateway;
 import br.com.ateliedigital.orders.integrations.ShippingGateway;
 import br.com.ateliedigital.orders.integrations.abacatepay.AbacatePayPaymentGateway;
 import br.com.ateliedigital.orders.integrations.melhorenvio.MelhorEnvioShippingGateway;
-import br.com.ateliedigital.orders.products.StockReservations;
+import br.com.ateliedigital.product.api.StockReservations;
 import br.com.ateliedigital.orders.messaging.PaymentExpirationPublisher;
 import br.com.ateliedigital.orders.repositories.CheckoutRepository;
 import br.com.ateliedigital.orders.repositories.PaymentRepository;
@@ -38,9 +38,9 @@ public class OrdersCheckoutConfiguration {
         return new ShipmentViewServiceImpl(orders, shipments);
     }
     @Bean
-    PaymentGateway ordersPaymentGateway(@Value("${atelie.orders.abacatepay.base-url}") String baseUrl,
-                                        @Value("${atelie.orders.abacatepay.token}") String token,
-                                        @Value("${atelie.orders.abacatepay.development:false}") boolean development) {
+    PaymentGateway ordersPaymentGateway(@Value("${atelie.integrations.abacatepay.base-url}") String baseUrl,
+                                        @Value("${atelie.integrations.abacatepay.token}") String token,
+                                        @Value("${atelie.integrations.abacatepay.development:false}") boolean development) {
         if (baseUrl.isBlank() || token.isBlank()) throw new IllegalStateException("AbacatePay configuration required");
         return new AbacatePayPaymentGateway(RestClient.builder().baseUrl(baseUrl)
                 .defaultHeader("Authorization", "Bearer " + token).build(), development);
@@ -104,9 +104,9 @@ public class OrdersCheckoutConfiguration {
     PaymentWebhookIngestion paymentWebhookIngestion(WebhookEventRepository events, PaymentRepository payments,
                                                     PaymentSettlementService settlement,
                                                     tools.jackson.databind.ObjectMapper mapper,
-                                                    @Value("${atelie.orders.abacatepay.webhook-secret}") String secret,
-                                                    @Value("${atelie.orders.abacatepay.webhook-signing-key}") String signingKey,
-                                                    @Value("${atelie.orders.abacatepay.development:false}") boolean development) {
+                                                    @Value("${atelie.integrations.abacatepay.webhook-secret}") String secret,
+                                                    @Value("${atelie.integrations.abacatepay.webhook-signing-key}") String signingKey,
+                                                    @Value("${atelie.integrations.abacatepay.development:false}") boolean development) {
         return new PaymentWebhookIngestionImpl(events, payments, settlement, mapper,
                 Clock.systemUTC(), secret, signingKey, development);
     }

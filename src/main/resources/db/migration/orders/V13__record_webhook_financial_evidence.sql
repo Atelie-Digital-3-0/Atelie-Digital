@@ -1,3 +1,4 @@
+
 ALTER TABLE orders.webhook_events
     ADD COLUMN amount BIGINT,
     ADD COLUMN fee BIGINT,

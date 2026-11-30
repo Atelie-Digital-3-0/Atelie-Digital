@@ -42,12 +42,20 @@
       "value": ""
     },
     {
+      "key": "token_client_refresh",
+      "value": ""
+    },
+    {
       "key": "token_artisan",
       "value": ""
     },
     {
       "key": "token_admin",
       "value": ""
+    },
+    {
+      "key": "token_invalido",
+      "value": "token-invalido"
     },
     {
       "key": "address_id",
@@ -131,6 +139,118 @@
     },
     {
       "key": "product_sku",
+      "value": ""
+    },
+    {
+      "key": "happy_customer_email",
+      "value": ""
+    },
+    {
+      "key": "happy_customer_password",
+      "value": "",
+      "description": "Defina a senha criada pelo link enviado pelo Keycloak."
+    },
+    {
+      "key": "happy_customer_cpf",
+      "value": "",
+      "description": "CPF válido e ainda não cadastrado."
+    },
+    {
+      "key": "happy_product_id",
+      "value": "",
+      "description": "ID do produto ativo usado na compra; copie-o da resposta de criação do produto."
+    },
+    {
+      "key": "happy_product_variation_id",
+      "value": "",
+      "description": "ID da variação ativa e com estoque do produto escolhido."
+    },
+    {
+      "key": "token_happy_customer",
+      "value": ""
+    },
+    {
+      "key": "happy_address_id",
+      "value": ""
+    },
+    {
+      "key": "happy_shipping_quote_id",
+      "value": ""
+    },
+    {
+      "key": "happy_shipping_store_id",
+      "value": ""
+    },
+    {
+      "key": "happy_shipping_service_id",
+      "value": ""
+    },
+    {
+      "key": "happy_checkout_id",
+      "value": ""
+    },
+    {
+      "key": "happy_checkout_idempotency_key",
+      "value": ""
+    },
+    {
+      "key": "order_address_id",
+      "value": ""
+    },
+    {
+      "key": "shipping_quote_id",
+      "value": ""
+    },
+    {
+      "key": "shipping_store_id",
+      "value": ""
+    },
+    {
+      "key": "shipping_service_id",
+      "value": ""
+    },
+    {
+      "key": "checkout_id",
+      "value": ""
+    },
+    {
+      "key": "order_id",
+      "value": ""
+    },
+    {
+      "key": "checkout_idempotency_key",
+      "value": ""
+    },
+    {
+      "key": "withdrawal_idempotency_key",
+      "value": ""
+    },
+    {
+      "key": "provider_payment_external_id",
+      "value": "pix_substitua_pelo_id_do_provedor"
+    },
+    {
+      "key": "withdrawal_external_id",
+      "value": "withdrawal_substitua_pelo_external_id"
+    },
+    {
+      "key": "abacatepay_webhook_secret",
+      "value": "dev-webhook-secret-0123456789-abcdef"
+    },
+    {
+      "key": "abacatepay_webhook_signing_key",
+      "value": "dev-signing-key"
+    },
+    {
+      "key": "accounts_webhook_secret",
+      "value": "dev-webhook-secret-0123456789-abcdef"
+    },
+    {
+      "key": "accounts_webhook_signing_key",
+      "value": "dev-signing-key"
+    },
+    {
+      "key": "webhook_event_id",
       "value": ""
     }
   ],
@@ -4128,6 +4248,736 @@
                 "products"
               ]
             }
+          }
+        },
+        {
+          "name": "Excluir produto",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{base_url}}/api/products/{{product_id}}",
+            "description": "Execute apenas depois do fluxo Orders, pois o checkout usa este produto."
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Subconta e Saques",
+      "description": "Endpoints financeiros necessarios para Orders. Requer atelie.accounts.subaccounts.enabled=true e credenciais AbacatePay validas.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{token_artisan_store}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "[ARTISAN] POST /accounts/stores/:storeId/subaccount",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Subconta retornada', () => pm.expect(pm.response.json().store_id).to.eql(pm.collectionVariables.get('store_id')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/api/accounts/stores/{{store_id}}/subaccount"
+          }
+        },
+        {
+          "name": "[ARTISAN] GET /accounts/stores/:storeId/subaccount",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Status da subconta presente', () => pm.expect(pm.response.json().status).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/accounts/stores/{{store_id}}/subaccount"
+          }
+        },
+        {
+          "name": "[ARTISAN] POST /accounts/stores/:storeId/withdrawals",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get('run_withdrawal_flow') !== 'true') pm.execution.skipRequest();",
+                  "pm.collectionVariables.set('withdrawal_idempotency_key', pm.variables.replaceIn('withdrawal-{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 ou 202', () => pm.expect([200, 202]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{withdrawal_idempotency_key}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 1000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/api/accounts/stores/{{store_id}}/withdrawals",
+            "description": "Valor em centavos. Requer saldo disponivel na subconta; execute manualmente quando houver saldo."
+          }
+        },
+        {
+          "name": "[ARTISAN] GET /accounts/stores/:storeId/withdrawals",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Resposta paginada', () => pm.expect(pm.response.json().content).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/accounts/stores/{{store_id}}/withdrawals?page=0&size=20"
+          }
+        },
+        {
+          "name": "[WEBHOOK] POST /accounts/webhooks/abacatepay/withdrawals",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get('run_withdrawal_flow') !== 'true') pm.execution.skipRequest();",
+                  "pm.collectionVariables.set('webhook_event_id', pm.variables.replaceIn('withdrawal-event-{{$guid}}'));",
+                  "const raw = pm.variables.replaceIn(pm.request.body.raw);",
+                  "const signature = CryptoJS.enc.Base64.stringify(CryptoJS.HmacSHA256(raw, pm.collectionVariables.get('accounts_webhook_signing_key')));",
+                  "pm.request.headers.upsert({ key: 'X-Webhook-Signature', value: signature });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Webhook-Secret",
+                "value": "{{accounts_webhook_secret}}"
+              },
+              {
+                "key": "X-Webhook-Signature",
+                "value": "calculada-no-pre-request"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"id\":\"{{webhook_event_id}}\",\"apiVersion\":2,\"devMode\":true,\"event\":\"transfer.completed\",\"data\":{\"transfer\":{\"id\":\"tran_postman_01\",\"externalId\":\"{{withdrawal_external_id}}\",\"method\":\"PIX\",\"amount\":1000,\"platformFee\":80,\"status\":\"COMPLETE\"}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/api/accounts/webhooks/abacatepay/withdrawals",
+            "description": "Ajuste withdrawal_external_id para processar um saque real. A assinatura HMAC e gerada automaticamente."
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Orders",
+      "description": "Fluxo de compra usando o produto e a loja criados nas pastas anteriores. Requer subconta ACTIVE e integracao de frete configurada.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{token_client}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "[CLIENT] POST endereco de entrega para Orders",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('order_address_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"zip_code\": \"60060000\",\n  \"street\": \"Rua do Comprador\",\n  \"number\": \"{{$timestamp}}\",\n  \"complement\": \"Apto 10\",\n  \"neighborhood\": \"Centro\",\n  \"city\": \"Fortaleza\",\n  \"state\": \"CE\",\n  \"main\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/api/accounts/me/addresses"
+          }
+        },
+        {
+          "name": "[CLIENT] POST /orders/checkouts/quotes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const options = pm.response.json();",
+                  "pm.test('Opcao de frete retornada', () => pm.expect(options.length).to.be.above(0));",
+                  "if (options.length) { pm.collectionVariables.set('shipping_quote_id', options[0].quote_id); pm.collectionVariables.set('shipping_store_id', options[0].store_id); pm.collectionVariables.set('shipping_service_id', options[0].service_id); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"address_id\": \"{{order_address_id}}\",\n  \"items\": [\n    {\n      \"product_id\": \"{{product_id}}\",\n      \"sku_id\": \"{{product_variation_id}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/api/orders/checkouts/quotes"
+          }
+        },
+        {
+          "name": "[CLIENT] POST /orders/checkouts",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('checkout_idempotency_key', pm.variables.replaceIn('checkout-{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200, 201 ou 202', () => pm.expect([200, 201, 202]).to.include(pm.response.code));",
+                  "pm.collectionVariables.set('checkout_id', pm.response.json().checkout_id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{checkout_idempotency_key}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"address_id\": \"{{order_address_id}}\",\n  \"items\": [\n    {\n      \"product_id\": \"{{product_id}}\",\n      \"sku_id\": \"{{product_variation_id}}\",\n      \"quantity\": 1\n    }\n  ],\n  \"shipping_selections\": [\n    {\n      \"store_id\": \"{{shipping_store_id}}\",\n      \"quote_id\": \"{{shipping_quote_id}}\",\n      \"service_id\": \"{{shipping_service_id}}\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/api/orders/checkouts"
+          }
+        },
+        {
+          "name": "[CLIENT] GET /orders/checkouts/:checkoutId",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Checkout correto', () => pm.expect(pm.response.json().checkout_id).to.eql(pm.collectionVariables.get('checkout_id')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/orders/checkouts/{{checkout_id}}"
+          }
+        },
+        {
+          "name": "[CLIENT] GET /orders/checkouts/:checkoutId/payment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Status do pagamento presente', () => pm.expect(pm.response.json().payment_status).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/orders/checkouts/{{checkout_id}}/payment"
+          }
+        },
+        {
+          "name": "[CLIENT] GET /orders",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const page = pm.response.json();",
+                  "pm.test('Resposta paginada', () => pm.expect(page.content).to.be.an('array'));",
+                  "if (page.content.length) pm.collectionVariables.set('order_id', page.content[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/orders?page=0&size=20&sort=createdAt,desc"
+          }
+        },
+        {
+          "name": "[CLIENT] GET /orders/:orderId",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Pedido correto', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('order_id')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/orders/{{order_id}}"
+          }
+        },
+        {
+          "name": "[CLIENT] GET /orders/:orderId/shipment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Status do frete presente', () => pm.expect(pm.response.json().status).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/orders/{{order_id}}/shipment"
+          }
+        },
+        {
+          "name": "[ARTISAN] GET /orders",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Resposta paginada', () => pm.expect(pm.response.json().content).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_artisan_store}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{base_url}}/api/orders?page=0&size=20"
+          }
+        },
+        {
+          "name": "[CLIENT] POST /orders/checkouts/:checkoutId/cancel",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 ou 202', () => pm.expect([200, 202]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/api/orders/checkouts/{{checkout_id}}/cancel"
+          }
+        },
+        {
+          "name": "[WEBHOOK] POST /orders/webhooks/abacatepay",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('webhook_event_id', pm.variables.replaceIn('payment-event-{{$guid}}'));",
+                  "const raw = pm.variables.replaceIn(pm.request.body.raw);",
+                  "const signature = CryptoJS.enc.Base64.stringify(CryptoJS.HmacSHA256(raw, pm.collectionVariables.get('abacatepay_webhook_signing_key')));",
+                  "pm.request.headers.upsert({ key: 'X-Webhook-Signature', value: signature });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Webhook-Secret",
+                "value": "{{abacatepay_webhook_secret}}"
+              },
+              {
+                "key": "X-Webhook-Signature",
+                "value": "calculada-no-pre-request"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"event\":\"transparent.completed\",\"apiVersion\":2,\"devMode\":true,\"id\":\"{{webhook_event_id}}\",\"data\":{\"transparent\":{\"id\":\"{{provider_payment_external_id}}\",\"status\":\"PAID\",\"devMode\":true,\"amount\":13990,\"platformFee\":80},\"payerInformation\":{\"method\":\"PIX\"}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/api/orders/webhooks/abacatepay",
+            "description": "Ajuste provider_payment_external_id e amount para reconciliar um pagamento real."
+          }
+        }
+      ]
+    },
+    {
+      "name": "11. Fluxo feliz - cadastro ao pagamento PIX",
+      "description": "Fluxo sequencial para um novo comprador. Antes de executar, conclua as pastas 7 e 9 para existir uma loja, produto, variacao e subconta ACTIVE; copie product_id e product_variation_id para happy_product_id e happy_product_variation_id. Preencha happy_customer_cpf com um CPF valido e inedito. Apos o primeiro request, abra o e-mail de ativacao do Keycloak, defina a senha e preencha happy_customer_password antes do login. O ultimo passo gera o PIX; a liquidacao para PAID depende do pagamento real e do webhook do provedor.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{token_happy_customer}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "[FELIZ] 1. POST /accounts - criar comprador",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('happy_customer_email', pm.variables.replaceIn('comprador-{{$timestamp}}@atelie.dev'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.test('E-mail criado corresponde ao fluxo', () => pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get('happy_customer_email')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "auth": { "type": "noauth" },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"first_name\": \"Comprador\",\n  \"last_name\": \"Postman\",\n  \"cellphone\": \"85999990000\",\n  \"date_of_birth\": \"1995-05-20\",\n  \"cpf\": \"{{happy_customer_cpf}}\",\n  \"email\": \"{{happy_customer_email}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{base_url}}/api/accounts",
+            "description": "O backend cria a conta local, o usuario no Keycloak e envia o e-mail de definicao de senha."
+          }
+        },
+        {
+          "name": "[FELIZ] 2. Login apos definir senha no e-mail",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('token_happy_customer', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": { "type": "noauth" },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "grant_type", "value": "password" },
+                { "key": "client_id", "value": "{{client_id}}" },
+                { "key": "username", "value": "{{happy_customer_email}}" },
+                { "key": "password", "value": "{{happy_customer_password}}" }
+              ]
+            },
+            "url": "{{keycloak_url}}/realms/{{realm}}/protocol/openid-connect/token",
+            "description": "Execute somente depois de definir a senha recebida no e-mail de ativacao."
+          }
+        },
+        {
+          "name": "[FELIZ] 3. POST endereco de entrega",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('happy_address_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"zip_code\": \"60060000\",\n  \"street\": \"Rua do Comprador\",\n  \"number\": \"{{$timestamp}}\",\n  \"complement\": \"Apto 10\",\n  \"neighborhood\": \"Centro\",\n  \"city\": \"Fortaleza\",\n  \"state\": \"CE\",\n  \"main\": true\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{base_url}}/api/accounts/me/addresses"
+          }
+        },
+        {
+          "name": "[FELIZ] 4. POST cotacao de frete",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const options = pm.response.json();",
+                  "pm.test('Frete disponivel', () => pm.expect(options.length).to.be.above(0));",
+                  "pm.collectionVariables.set('happy_shipping_quote_id', options[0].quote_id);",
+                  "pm.collectionVariables.set('happy_shipping_store_id', options[0].store_id);",
+                  "pm.collectionVariables.set('happy_shipping_service_id', options[0].service_id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"address_id\": \"{{happy_address_id}}\",\n  \"items\": [{\n    \"product_id\": \"{{happy_product_id}}\",\n    \"sku_id\": \"{{happy_product_variation_id}}\",\n    \"quantity\": 1\n  }]\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{base_url}}/api/orders/checkouts/quotes"
+          }
+        },
+        {
+          "name": "[FELIZ] 5. POST checkout e gerar PIX",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('happy_checkout_idempotency_key', pm.variables.replaceIn('happy-checkout-{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 ou 202', () => pm.expect([201, 202]).to.include(pm.response.code));",
+                  "const checkout = pm.response.json();",
+                  "pm.collectionVariables.set('happy_checkout_id', checkout.checkout_id);",
+                  "pm.test('PIX gerado ou em criacao', () => pm.expect(checkout.payment_status).to.be.a('string'));",
+                  "if (checkout.br_code) console.log('PIX copia e cola:', checkout.br_code);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{happy_checkout_idempotency_key}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"address_id\": \"{{happy_address_id}}\",\n  \"items\": [{\n    \"product_id\": \"{{happy_product_id}}\",\n    \"sku_id\": \"{{happy_product_variation_id}}\",\n    \"quantity\": 1\n  }],\n  \"shipping_selections\": [{\n    \"store_id\": \"{{happy_shipping_store_id}}\",\n    \"quote_id\": \"{{happy_shipping_quote_id}}\",\n    \"service_id\": \"{{happy_shipping_service_id}}\"\n  }]\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{base_url}}/api/orders/checkouts"
+          }
+        },
+        {
+          "name": "[FELIZ] 6. GET status do pagamento",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Pagamento retornado', () => pm.expect(pm.response.json().payment_status).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/orders/checkouts/{{happy_checkout_id}}/payment",
+            "description": "Apos o pagamento do PIX, aguarde o webhook do AbacatePay e repita esta consulta ate payment_status ser PAID."
           }
         }
       ]

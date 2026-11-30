@@ -3,7 +3,7 @@ package br.com.ateliedigital.orders;
 import br.com.ateliedigital.accounts.service.StorePaymentAccounts;
 import br.com.ateliedigital.orders.dtos.CheckoutRequest;
 import br.com.ateliedigital.orders.entities.ShippingQuote;
-import br.com.ateliedigital.orders.products.InMemoryProductsAdapter;
+import br.com.ateliedigital.product.testsupport.TestProductsAdapter;
 import br.com.ateliedigital.orders.repositories.CheckoutRepository;
 import br.com.ateliedigital.orders.repositories.ShippingQuoteRepository;
 import br.com.ateliedigital.orders.services.CheckoutCatalogServiceImpl;
@@ -40,9 +40,9 @@ class CheckoutDraftServiceJpaTest extends PostgresIntegrationTest {
         var clock = Clock.fixed(now, ZoneOffset.UTC);
         var customer = UUID.randomUUID();
         var address = UUID.randomUUID();
-        var stock = new InMemoryProductsAdapter();
-        var items = List.of(new CheckoutRequest.Item(InMemoryProductsAdapter.PRODUCT_A, null, 1),
-                new CheckoutRequest.Item(InMemoryProductsAdapter.PRODUCT_B, InMemoryProductsAdapter.SKU_B, 1));
+        var stock = new TestProductsAdapter();
+        var items = List.of(new CheckoutRequest.Item(TestProductsAdapter.PRODUCT_A, null, 1),
+                new CheckoutRequest.Item(TestProductsAdapter.PRODUCT_B, TestProductsAdapter.SKU_B, 1));
         var accounts = mock(StorePaymentAccounts.class);
         var catalog = new CheckoutCatalogServiceImpl(stock);
         var groups = catalog.resolve(items);
@@ -77,18 +77,18 @@ class CheckoutDraftServiceJpaTest extends PostgresIntegrationTest {
                 Long.class, first.checkoutId()));
         assertEquals(28_500L, jdbc.queryForObject("select sum(transfer_amount) from orders.payment_splits where payment_id=?",
                 Long.class, first.paymentId()));
-        assertEquals(4, stock.find(InMemoryProductsAdapter.PRODUCT_A, null).available());
-        var altered = new CheckoutRequest(address, List.of(new CheckoutRequest.Item(InMemoryProductsAdapter.PRODUCT_A, null, 2)), selections);
+        assertEquals(4, stock.find(TestProductsAdapter.PRODUCT_A, null).available());
+        var altered = new CheckoutRequest(address, List.of(new CheckoutRequest.Item(TestProductsAdapter.PRODUCT_A, null, 2)), selections);
         assertThrows(IllegalStateException.class, () -> service.create(customer, "same-key", altered));
-        assertEquals(4, stock.find(InMemoryProductsAdapter.PRODUCT_A, null).available());
+        assertEquals(4, stock.find(TestProductsAdapter.PRODUCT_A, null).available());
     }
 
     @Test void simultaneousSameKeyCreatesOneCheckoutAndReleasesLoserReservation() throws Exception {
         var now = Instant.parse("2026-11-27T12:00:00Z");
         var customer = UUID.randomUUID();
         var address = UUID.randomUUID();
-        var stock = new InMemoryProductsAdapter();
-        var items = List.of(new CheckoutRequest.Item(InMemoryProductsAdapter.PRODUCT_A, null, 1));
+        var stock = new TestProductsAdapter();
+        var items = List.of(new CheckoutRequest.Item(TestProductsAdapter.PRODUCT_A, null, 1));
         var catalog = new CheckoutCatalogServiceImpl(stock);
         var store = catalog.resolve(items).keySet().iterator().next();
         var quote = new ShippingQuote(customer, store, address, "a".repeat(64), "1", 100,
@@ -118,7 +118,7 @@ class CheckoutDraftServiceJpaTest extends PostgresIntegrationTest {
             assertEquals(first.checkoutId(), second.checkoutId());
             assertNotEquals(first.created(), second.created());
         }
-        assertEquals(4, stock.find(InMemoryProductsAdapter.PRODUCT_A, null).available());
+        assertEquals(4, stock.find(TestProductsAdapter.PRODUCT_A, null).available());
         assertEquals(1, jdbc.queryForObject("select count(*) from orders.checkouts where customer_id=? and idempotency_key=?",
                 Integer.class, customer, "concurrent-key"));
     }

@@ -5,7 +5,7 @@ import br.com.ateliedigital.orders.entities.Shipment;
 import br.com.ateliedigital.orders.enums.CheckoutStatus;
 import br.com.ateliedigital.orders.enums.PaymentStatus;
 import br.com.ateliedigital.orders.integrations.PaymentGateway;
-import br.com.ateliedigital.orders.products.StockReservations;
+import br.com.ateliedigital.product.api.StockReservations;
 import br.com.ateliedigital.orders.repositories.CheckoutRepository;
 import br.com.ateliedigital.orders.repositories.PaymentRepository;
 import jakarta.persistence.EntityManager;

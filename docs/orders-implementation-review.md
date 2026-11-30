@@ -6,9 +6,9 @@ Estado revisado em 27/11/2026 na branch `feature/orders`. A suíte completa com 
 
 1. Inicie PostgreSQL, Keycloak e MinIO com `docker compose up -d`. O Compose atual não inclui RabbitMQ; disponibilize um broker AMQP local em `localhost:5672` ou configure `RABBITMQ_HOST`, `RABBITMQ_PORT`, usuário, senha e vhost.
 2. Configure `.env` ou variáveis de ambiente para PostgreSQL, Keycloak, MinIO e RabbitMQ conforme `application.yml`. Para testes de checkout em `dev`, use somente chave AbacatePay de teste e token Melhor Envio Sandbox. Configure `ABACATEPAY_TOKEN`, `ABACATEPAY_BASE_URL`, `ABACATEPAY_WEBHOOK_SECRET`, `ABACATEPAY_WEBHOOK_SIGNING_KEY`, `MELHORENVIO_TOKEN`, `MELHORENVIO_BASE_URL`, `MELHORENVIO_USER_AGENT` e `EXPECTED_PIX_FEE_CENTS`.
-3. Execute `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev`. O adapter temporário de Products só existe em `dev` e `test`. Os UUIDs locais estão em `InMemoryProductsAdapter`; a reserva se perde ao reiniciar.
+3. Execute `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev`. Cadastre Stores, Products e variações reais antes do checkout; catálogo e reservas usam PostgreSQL em todos os perfis.
 4. O cliente autenticado chama `POST /api/orders/checkouts/quotes` com itens e `addressId`, escolhe uma cotação de cada Store e chama `POST /api/orders/checkouts` com `Idempotency-Key`. `GET /api/orders/checkouts/{id}` mostra o estado e o PIX; `POST /api/orders/checkouts/{id}/cancel` solicita cancelamento. O webhook PIX e a consulta remota são responsáveis pela confirmação; a resposta do cliente não confirma pagamento.
-5. Execute a suíte com `./mvnw test -q -Dspring.profiles.active=test`. Esse perfil habilita apenas o adapter temporário de Products e usa Testcontainers para testes que exigem PostgreSQL e RabbitMQ. O comando sem perfil falha no estado atual de `application.yml`: Orders é habilitado sem um bean de produção para `StockReservations`. A alteração do arquivo é preexistente e foi preservada.
+5. Execute a suíte com `./mvnw test -q -Dspring.profiles.active=test`. Testcontainers valida as migrations, o adapter Products–Orders e os testes que exigem PostgreSQL e RabbitMQ.
 
 Saques de subcontas não são simuláveis no modo de teste da AbacatePay. Os testes usam HTTP local simulado e não fazem transferência financeira. Para habilitar accounts em uma implantação, forneça `atelie.accounts.subaccounts.enabled=true`, `atelie.accounts.abacatepay.base-url`, `.token`, `.development`, `.webhook-secret` e `.webhook-signing-key`. A chave da API precisa de `SUB_ACCOUNT:CREATE`, `SUB_ACCOUNT:READ` e `SUB_ACCOUNT:WITHDRAW`. O secret tem pelo menos 32 caracteres; a chave de assinatura segue a [documentação oficial](https://docs.abacatepay.com/pages/notificacoes/seguranca). Em produção, confirme a liberação comercial de subcontas e split com o provedor.
 
@@ -32,8 +32,8 @@ Foram confirmados os endpoints oficiais `POST /api/v2/me/cart`, `POST /api/v2/me
 | A01 | Parcial | T1/JPA cria duas Orders, um Checkout, Payment e Shipments; falta fluxo HTTP ponta a ponta. |
 | A02 | Parcial | Limite de 10, entradas e comissão testados; subconta inativa bloqueada; falta cenário integrado sem efeitos. |
 | A03 | Parcial | Catálogo servidor e cotação persistida testados; novo aceite HTTP para divergência ainda não foi exercitado. |
-| A04 | Parcial | Reserva atômica no adapter temporário; falta teste multiloja de rollback no PostgreSQL com Products definitivo. |
-| A05 | Parcial | Concorrência testada no adapter em memória; Products definitivo ainda não existe. |
+| A04 | Parcial | Reserva persistente participa da transação do checkout; ainda falta um teste integrado multiloja de rollback completo. |
+| A05 | Atendido | Locks pessimistas nas variações impedem estoque negativo em reservas concorrentes. |
 | A06 | Parcial | T1 simultâneo gera um Checkout e compensa reserva perdedora; criação PIX concorrente ponta a ponta ainda não testada. |
 | A07 | Parcial | Webhook válido, liquidação e duplicata testados; falta fluxo HTTP integrado com broker real. |
 | A08 | Atendido no escopo atual | Secret, HMAC, ambiente, método e valor inválidos impedem confirmação nos testes. |
@@ -57,7 +57,7 @@ Foram confirmados os endpoints oficiais `POST /api/v2/me/cart`, `POST /api/v2/me
 
 O checkout funcional usa `CheckoutApiController`, `CheckoutOperationsImpl`, `CheckoutDraftServiceImpl`, `CheckoutPixServiceImpl` e `PaymentSettlementServiceImpl`. `CheckoutController`, `CheckoutService`, `OrderService`, `PaymentService` e `ShipmentService` staged são esqueletos preexistentes sem comportamento. A organização recomendada é manter controllers HTTP nomeados por capacidade e interfaces estreitas de aplicação; após autorização do autor desses esqueletos, removê-los ou transformá-los em fachadas delegadoras, sem criar uma segunda implementação de checkout. Eles não foram alterados nem incluídos nos commits desta retomada.
 
-As chamadas HTTP de PIX, saldo e saque ocorrem fora das transações locais. Locks PostgreSQL protegem Checkout, subconta e saque; constraints únicas protegem IDs externos. Os jobs Quartz são separados por pagamento, provisionamento e eventos de saque. A conta central Melhor Envio só pode comprar com carteira e credenciais próprias. Products deve substituir `InMemoryProductsAdapter` por `ProductCatalog` e `StockReservations` persistentes e transacionais, conforme `docs/orders-products-integration.md`. A janela commit/publicação deve ser integrada ao Outbox existente por seu responsável; nenhum arquivo do Outbox foi alterado aqui.
+As chamadas HTTP de PIX, saldo e saque ocorrem fora das transações locais. Locks PostgreSQL protegem Checkout, estoque, subconta e saque; constraints únicas protegem IDs externos. Os jobs Quartz são separados por pagamento, provisionamento e eventos de saque. A conta central Melhor Envio só pode comprar com carteira e credenciais próprias. Products fornece `ProductCatalog` e `StockReservations` persistentes e transacionais, conforme `docs/orders-products-integration.md`. A janela commit/publicação deve ser integrada ao Outbox existente por seu responsável; nenhum arquivo do Outbox foi alterado aqui.
 
 ### Riscos remanescentes encontrados na revisão
 

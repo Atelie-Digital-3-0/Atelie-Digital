@@ -10,7 +10,7 @@ Fonte principal de requisitos: `SPEC-ORDERS.md`. O código e os testes prevalece
 - Cotações de frete persistidas com migration V10, vinculadas a cliente, loja, endereço, composição, serviço e prazo; seleção desatualizada é rejeitada pelo domínio.
 - Adaptador de criação PIX AbacatePay v2, com testes de contrato HTTP local. O uso comercial depende de validação da conta.
 - Grafo JPA de Order, OrderItem, Shipment e PaymentSplit, com migration V8 e teste PostgreSQL. Transições básicas de Order e Shipment cobertas por testes de unidade.
-- Contratos `ProductCatalog` e `StockReservations` e adapter `InMemoryProductsAdapter` exclusivo dos perfis `dev` e `test`.
+- Contratos `ProductCatalog` e `StockReservations` ligados ao módulo Product real por um adapter PostgreSQL transacional; o antigo adapter em memória foi removido de produção.
 - Repositórios Spring Data de Order, Payment e Shipment com consultas por checkout validadas em PostgreSQL.
 - `CheckoutCatalogService` agrupa produtos por loja, consulta preço e disponibilidade atuais e rejeita SKU inválido, produto inativo e dados logísticos inconsistentes.
 - `ShippingGateway` e `MelhorEnvioShippingGateway` cotam produtos por origem/destino, convertem unidades e usam `custom_price`, com snapshot do retorno da transportadora.

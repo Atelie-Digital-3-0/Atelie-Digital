@@ -1,7 +1,7 @@
 package br.com.ateliedigital.orders.services;
 
 import br.com.ateliedigital.orders.dtos.CheckoutRequest;
-import br.com.ateliedigital.orders.products.ProductCatalog;
+import br.com.ateliedigital.product.api.ProductCatalog;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.stereotype.Service;
 

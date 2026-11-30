@@ -1,7 +1,7 @@
 package br.com.ateliedigital.orders.services;
 
 import br.com.ateliedigital.orders.dtos.CheckoutRequest;
-import br.com.ateliedigital.orders.products.ProductSnapshot;
+import br.com.ateliedigital.product.api.ProductSnapshot;
 
 import java.util.List;
 import java.util.Map;
