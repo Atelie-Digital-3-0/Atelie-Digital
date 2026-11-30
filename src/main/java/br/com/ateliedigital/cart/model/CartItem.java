@@ -1,6 +1,6 @@
 package br.com.ateliedigital.cart.model;
 
-import br.com.ateliedigital.cart.integration.catalog.ProductSnapshot;
+import br.com.ateliedigital.product.ProductVariationDetails;
 
 import java.io.Serial;
 import java.io.Serializable;
@@ -33,14 +33,15 @@ public record CartItem(
     private static final long serialVersionUID = 1L;
 
     /** Novo item a partir dos dados atuais do catalogo. */
-    public static CartItem create(ProductSnapshot product, int quantity, Instant now) {
-        return new CartItem(product.productVariantId(), product.productId(), product.storeId(), quantity,
-                product.unitPrice(), product.sku(), product.color(), product.size(), now, now);
+    public static CartItem create(String productVariantId, ProductVariationDetails product, int quantity,
+                                  Instant now) {
+        return new CartItem(productVariantId, product.productId().toString(), product.storeId().toString(), quantity,
+                product.price(), product.sku(), product.color(), product.size(), now, now);
     }
 
     /** Mesmo item com nova quantidade e snapshot renovado (o usuario passa a "aceitar" o preco atual). */
-    public CartItem refresh(ProductSnapshot product, int newQuantity, Instant now) {
-        return new CartItem(productVariantId, product.productId(), product.storeId(), newQuantity,
-                product.unitPrice(), product.sku(), product.color(), product.size(), addedAt, now);
+    public CartItem refresh(ProductVariationDetails product, int newQuantity, Instant now) {
+        return new CartItem(productVariantId, product.productId().toString(), product.storeId().toString(),
+                newQuantity, product.price(), product.sku(), product.color(), product.size(), addedAt, now);
     }
 }

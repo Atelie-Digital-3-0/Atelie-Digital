@@ -14,8 +14,7 @@ class CartItemStatusTest {
     @CsvSource({
             "AVAILABLE,          true",
             "PRICE_CHANGED,      true",
-            "INSUFFICIENT_STOCK, false",
-            "UNVERIFIED,         true"
+            "INSUFFICIENT_STOCK, false"
     })
     @DisplayName("Somente INSUFFICIENT_STOCK fica fora dos totais")
     void purchasable(CartItemStatus status, boolean expected) {

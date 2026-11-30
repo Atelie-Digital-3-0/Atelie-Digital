@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -34,6 +35,18 @@ public interface ProductVariationRepository extends JpaRepository<ProductVariati
             """)
     Optional<ProductVariationModel> findActiveById(
             @Param("variationId") UUID variationId
+    );
+
+    @Query("""
+            SELECT v
+            FROM ProductVariationModel v
+            JOIN FETCH v.product p
+            WHERE v.id IN :variationIds
+              AND p.isDeleted = false
+              AND v.isDeleted = false
+            """)
+    List<ProductVariationModel> findActiveByIdIn(
+            @Param("variationIds") Collection<UUID> variationIds
     );
 
     @Query("""
