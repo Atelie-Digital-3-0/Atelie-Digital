@@ -7,10 +7,10 @@ import java.util.Map;
 /**
  * Porta do modulo cart para o catalogo de produtos.
  * <p>
- * Hoje a implementacao e o {@link CatalogHttpClient} (atelie-catalog-api via HTTP). Quando o modulo catalog existir
- * no monolito, basta uma nova implementacao delegando para a API publica dele, sem tocar no restante do carrinho.
+ * A implementacao e o {@link ProductModuleCatalog}, que delega para a API publica do modulo product
+ * ({@code ProductManagement}) dentro do monolito.
  * <p>
- * Implementacoes nunca lancam excecao por falha de comunicacao: devolvem {@link VariantLookup.Failed}.
+ * Implementacoes nunca lancam excecao por falha na consulta: devolvem {@link VariantLookup.Failed}.
  */
 public interface ProductCatalog {
 
