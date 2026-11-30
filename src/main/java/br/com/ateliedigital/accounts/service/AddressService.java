@@ -20,11 +20,32 @@ import java.util.Map;
 import java.util.UUID;
 
 @Service
-public class AddressService {
+public class AddressService implements CustomerAddressAccess {
     private final AddressRepository addressRepository;
     private final AccountService accountService;
     private final AddressMapper mapper;
     private final AccountAuditTrail auditTrail;
+
+    @Override
+    @Transactional(readOnly = true)
+    public void requireOwned(UUID accountId, UUID addressId) {
+        if (accountId == null || addressId == null
+                || addressRepository.findByIdAndAccountId(addressId, accountId).isEmpty()) {
+            throw new ResourceNotFoundException("Address not found");
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Destination destination(UUID accountId, UUID addressId) {
+        var address = addressRepository.findByIdAndAccountId(addressId, accountId)
+                .orElseThrow(() -> new ResourceNotFoundException("Address not found"));
+        var snapshot = new tools.jackson.databind.ObjectMapper().writeValueAsString(java.util.Map.of(
+                "postalCode", address.getZipCode(), "street", address.getStreet(),
+                "number", address.getNumber(), "neighborhood", address.getNeighborhood(),
+                "city", address.getCity(), "state", address.getState()));
+        return new Destination(address.getZipCode(), snapshot);
+    }
 
     public AddressService(AddressRepository addressRepository, AccountService accountService,
                           AddressMapper mapper, AccountAuditTrail auditTrail) {

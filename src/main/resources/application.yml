@@ -117,6 +117,23 @@ atelie:
   outbox:
     enabled: true
     poll-interval-ms: 5000
+  accounts:
+    subaccounts:
+      enabled: true
+  orders:
+    enabled: true
+    expected-pix-fee-cents: ${EXPECTED_PIX_FEE_CENTS:80}
+    melhorenvio:
+      base-url: ${MELHORENVIO_BASE_URL:https://sandbox.melhorenvio.com.br/api/v2/me}
+      token: ${MELHORENVIO_TOKEN:dev-token}
+      user-agent: ${MELHORENVIO_USER_AGENT:Atelie Digital (dev@example.com)}
+  integrations:
+    abacatepay:
+      base-url: ${ABACATEPAY_BASE_URL:https://api.abacatepay.com/v2}
+      token: ${ABACATEPAY_TOKEN}
+      development: ${ABACATEPAY_DEVELOPMENT:true}
+      webhook-secret: ${ABACATEPAY_WEBHOOK_SECRET:}
+      webhook-signing-key: ${ABACATEPAY_WEBHOOK_SIGNING_KEY:}
   http:
     connect-timeout: 2s
     read-timeout: 3s
@@ -126,14 +143,6 @@ atelie:
     cache-max-size: 10000
   viacep:
     base-url: ${VIACEP_BASE_URL:https://viacep.com.br}
-  cart:
-    # Carrinhos ficam no Redis (hash <key-prefix><keycloakId>) sem expiracao.
-    max-quantity-per-item: 99
-    max-distinct-items: 50
-    key-prefix: "cart:"
-  catalog:
-    # Catalogo consultado pelo carrinho para validar os produtos (atelie-catalog-api).
-    base-url: ${CATALOG_API_BASE_URL:http://localhost:8008/api/v1/catalog}
   events:
     resubmit-interval: 1m
     resubmit-min-age: 1m
