@@ -117,6 +117,23 @@ atelie:
   outbox:
     enabled: true
     poll-interval-ms: 5000
+  accounts:
+    subaccounts:
+      enabled: true
+  orders:
+    enabled: true
+    expected-pix-fee-cents: ${EXPECTED_PIX_FEE_CENTS:80}
+    melhorenvio:
+      base-url: ${MELHORENVIO_BASE_URL:https://sandbox.melhorenvio.com.br/api/v2/me}
+      token: ${MELHORENVIO_TOKEN:dev-token}
+      user-agent: ${MELHORENVIO_USER_AGENT:Atelie Digital (dev@example.com)}
+  integrations:
+    abacatepay:
+      base-url: ${ABACATEPAY_BASE_URL:https://api.abacatepay.com/v2}
+      token: ${ABACATEPAY_TOKEN}
+      development: ${ABACATEPAY_DEVELOPMENT:true}
+      webhook-secret: ${ABACATEPAY_WEBHOOK_SECRET:}
+      webhook-signing-key: ${ABACATEPAY_WEBHOOK_SIGNING_KEY:}
   http:
     connect-timeout: 2s
     read-timeout: 3s

@@ -39,6 +39,8 @@ public class SecurityConfiguration {
                         // (o dono da loja e identificado pelo JWT e recebe o papel ARTISAN no cadastro da loja).
                         .requestMatchers(HttpMethod.GET, "/api/home/**", "/api/products/**", "/api/stores/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/accounts").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/orders/webhooks/abacatepay").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/accounts/webhooks/abacatepay/withdrawals").permitAll()
                         .requestMatchers("/api/audit/**", "/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer
@@ -55,7 +57,7 @@ public class SecurityConfiguration {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(allowedOrigins.stream().filter(origin -> !origin.isBlank()).toList());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key"));
         configuration.setExposedHeaders(List.of("Location"));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", configuration);
