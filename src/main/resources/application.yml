@@ -197,6 +197,9 @@ atelie:
       base-url: ${MELHORENVIO_BASE_URL:https://sandbox.melhorenvio.com.br/api/v2/me}
       token: ${MELHORENVIO_TOKEN:dev-token}
       user-agent: ${MELHORENVIO_USER_AGENT:Atelie Digital (dev@example.com)}
+  product:
+    reviews:
+      purchase-validation-enabled: ${PRODUCT_REVIEWS_PURCHASE_VALIDATION_ENABLED:true}
   integrations:
     abacatepay:
       base-url: ${ABACATEPAY_BASE_URL:https://api.abacatepay.com/v2}

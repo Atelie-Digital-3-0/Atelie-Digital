@@ -25,6 +25,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -81,6 +82,11 @@ public class AccountService {
     public Account getCurrent(JwtAuthenticationToken authentication) {
         return accountRepository.findByKeycloakId(keycloakId(authentication))
                 .orElseThrow(() -> new ResourceNotFoundException("Account not found"));
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<UUID> findAccountIdByKeycloakId(UUID keycloakId) {
+        return accountRepository.findByKeycloakId(keycloakId).map(Account::getId);
     }
 
     @Transactional(readOnly = true)

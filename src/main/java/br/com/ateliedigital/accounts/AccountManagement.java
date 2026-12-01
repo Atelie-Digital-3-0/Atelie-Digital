@@ -4,6 +4,7 @@ import br.com.ateliedigital.accounts.service.AccountService;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Service;
 
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -35,5 +36,23 @@ public class AccountManagement {
      */
     public static UUID keycloakId(JwtAuthenticationToken authentication) {
         return AccountService.keycloakId(authentication);
+    }
+
+    /**
+     * Resolve o {@code accounts.accounts.id} do usuario autenticado.
+     */
+    public UUID resolveAccountId(JwtAuthenticationToken authentication) {
+        return accountService.getCurrent(authentication).getId();
+    }
+
+    /**
+     * Resolve o {@code accounts.accounts.id} quando houver autenticacao valida; retorna vazio para acessos anonimos
+     * ou contas ainda nao concluidas.
+     */
+    public Optional<UUID> findAccountId(JwtAuthenticationToken authentication) {
+        if (authentication == null) {
+            return Optional.empty();
+        }
+        return accountService.findAccountIdByKeycloakId(keycloakId(authentication));
     }
 }
