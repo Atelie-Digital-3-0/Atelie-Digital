@@ -113,14 +113,14 @@ public class StoreControllerTest {
                    "phone": "(84) 99999-9999",
                    "email": "contato@atelieartesanal.com",
                    "description": "Produtos feitos à mão",
-                   "categoryId": "%s",
+                   "category_id": "%s",
                    "address": {
                        "street": "Rua Principal",
                        "number": "100",
                        "neighborhood": "Centro",
                        "city": "Pau dos Ferros",
                        "state": "RN",
-                       "zipCode": "59900-000",
+                       "zip_code": "59900-000",
                        "complement": "Próximo à praça"
                     }
                 }
@@ -285,7 +285,12 @@ public class StoreControllerTest {
 
         String updateJson = """
             {
-                "description": "Nova descrição da loja"
+                "description": "Nova descrição da loja",
+                "phone": "+55 966598-7610",
+                "email": "contato@atelie.com.br",
+                "address": {
+                    "zip_code": "01001-000"
+                }
             }
             """;
 
@@ -335,6 +340,33 @@ public class StoreControllerTest {
                 "description": "%s"
             }
             """.formatted(longDescription);
+
+        MockMultipartFile requestPart = new MockMultipartFile(
+                "request",
+                "",
+                MediaType.APPLICATION_JSON_VALUE,
+                invalidJson.getBytes(StandardCharsets.UTF_8)
+        );
+
+        mockMvc.perform(multipart("/api/stores/{storeId}", storeId)
+                        .file(requestPart)
+                        .principal(authentication)
+                        .with(request -> {
+                            request.setMethod("PATCH");
+                            return request;
+                        }))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(storeService);
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenUpdateEmailIsInvalid() throws Exception {
+        String invalidJson = """
+            {
+                "email": "(&dLcj~Dfj0Dc9SWHiN\\\\;Mn"
+            }
+            """;
 
         MockMultipartFile requestPart = new MockMultipartFile(
                 "request",

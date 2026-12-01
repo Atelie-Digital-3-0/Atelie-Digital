@@ -96,6 +96,17 @@ public class StoreController {
     public ResponseEntity<StoreResponses.StorePublicResponse> update(
             JwtAuthenticationToken authentication,
             @PathVariable UUID storeId,
+            @Parameter(description = "Campos da loja que deseja atualizar, em JSON")
+            @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    required = true,
+                    content = @Content(
+                            mediaType = MediaType.MULTIPART_FORM_DATA_VALUE,
+                            encoding = @Encoding(
+                                    name = "request",
+                                    contentType = MediaType.APPLICATION_JSON_VALUE
+                            )
+                    )
+            )
             @Valid @RequestPart("request") UpdateStoreRequest request,
             @RequestPart(value = "image", required = false) MultipartFile image,
             @RequestPart(value = "banner", required = false) MultipartFile banner
