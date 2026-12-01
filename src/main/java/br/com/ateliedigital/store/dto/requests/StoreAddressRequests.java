@@ -2,6 +2,7 @@ package br.com.ateliedigital.store.dto.requests;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.*;
 
 public class StoreAddressRequests {
@@ -33,15 +34,26 @@ public class StoreAddressRequests {
             String complement
     ) {}
 
+    @Schema(
+            description = "Campos parciais do endereço; os omitidos permanecem iguais.",
+            example = "{\"complement\":\"Sala 1\"}"
+    )
     public record AddressUpdateRequest(
+            @Schema(example = "Praça da Sé")
             @Size(max = 255) String street,
+            @Schema(example = "100")
             @Size(max = 20) String number,
+            @Schema(example = "Sé")
             @Size(max = 255) String neighborhood,
+            @Schema(example = "São Paulo")
             @Size(max = 100) String city,
+            @Schema(example = "SP")
             @Size(min = 2, max = 2) String state,
             @JsonProperty("zip_code")
             @JsonAlias("zipCode")
+            @Schema(example = "01001-000")
             @Pattern(regexp = "^\\d{5}-?\\d{3}$") String zipCode,
+            @Schema(example = "Sala 1")
             @Size(max = 255) String complement
     ) {}
 

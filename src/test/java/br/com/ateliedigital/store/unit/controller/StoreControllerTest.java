@@ -285,7 +285,12 @@ public class StoreControllerTest {
 
         String updateJson = """
             {
-                "description": "Nova descrição da loja"
+                "description": "Nova descrição da loja",
+                "phone": "+55 966598-7610",
+                "email": "contato@atelie.com.br",
+                "address": {
+                    "zip_code": "01001-000"
+                }
             }
             """;
 
@@ -335,6 +340,33 @@ public class StoreControllerTest {
                 "description": "%s"
             }
             """.formatted(longDescription);
+
+        MockMultipartFile requestPart = new MockMultipartFile(
+                "request",
+                "",
+                MediaType.APPLICATION_JSON_VALUE,
+                invalidJson.getBytes(StandardCharsets.UTF_8)
+        );
+
+        mockMvc.perform(multipart("/api/stores/{storeId}", storeId)
+                        .file(requestPart)
+                        .principal(authentication)
+                        .with(request -> {
+                            request.setMethod("PATCH");
+                            return request;
+                        }))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(storeService);
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenUpdateEmailIsInvalid() throws Exception {
+        String invalidJson = """
+            {
+                "email": "(&dLcj~Dfj0Dc9SWHiN\\\\;Mn"
+            }
+            """;
 
         MockMultipartFile requestPart = new MockMultipartFile(
                 "request",
