@@ -83,7 +83,69 @@ spring:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/atelie}
           audiences: ${atelie.security.audience}
 
+# Observabilidade (atelie-observability): contrato em docs/observability-agent-spec.md.
+# Traces e logs saem via OTLP apenas quando OTEL_EXPORTER_OTLP_ENDPOINT (ou as propriedades
+# management.opentelemetry.*.export.otlp.endpoint) estiver definido; sem ele (testes, IDE) nada e exportado.
+# As variaveis OTEL_* padrao sao mapeadas pelo Spring Boot (management.opentelemetry.map-environment-variables).
+management:
+  server:
+    # Porta interna isolada: nunca publicar no proxy/internet (spec 1 e 7)
+    port: ${MANAGEMENT_PORT:8081}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      # Contribuidores ausentes em algum contexto (ex.: testes fatiados) nao derrubam a inicializacao
+      validate-group-membership: false
+      group:
+        liveness:
+          include: livenessState
+        # Somente dependencias locais essenciais; APIs de terceiros (ViaCEP, Melhor Envio, AbacatePay) ficam fora
+        readiness:
+          include: readinessState,db,redis,rabbit,minio
+        dependencies:
+          include: db,redis,rabbit,minio,diskSpace
+          show-details: always
+  metrics:
+    # Labels comuns a todas as series (os dashboards filtram por elas); nunca IDs de negocio (spec 6.2)
+    tags:
+      service.name: ${spring.application.name}
+      service.namespace: atelie-digital
+      service.version: ${atelie.observability.version}
+      service.instance.id: ${atelie.observability.instance-id}
+      deployment.environment.name: ${atelie.observability.environment}
+      deployment.environment: ${atelie.observability.environment}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        http.client.requests: true
+  otlp:
+    metrics:
+      export:
+        # Metricas vao por scrape de /actuator/prometheus; nao duplicar a serie via OTLP (spec 7)
+        enabled: false
+  tracing:
+    sampling:
+      # 100% na aplicacao; a amostragem de producao e feita pelo tail_sampling do OTel Collector
+      probability: ${TRACING_SAMPLING_PROBABILITY:1.0}
+  opentelemetry:
+    resource-attributes:
+      service.namespace: atelie-digital
+      service.version: ${atelie.observability.version}
+      service.instance.id: ${atelie.observability.instance-id}
+      deployment.environment.name: ${atelie.observability.environment}
+      deployment.environment: ${atelie.observability.environment}
+
 atelie:
+  observability:
+    environment: ${DEPLOYMENT_ENVIRONMENT:dev}
+    version: ${SERVICE_VERSION:@project.version@}
+    # Hostname do container (cada replica distinta); fora do docker cai em "local"
+    instance-id: ${HOSTNAME:local}
   security:
     audience: ${KEYCLOAK_AUDIENCE:atelie-core}
     cors:

@@ -30,6 +30,8 @@
 		<java.version>21</java.version>
 		<spring-modulith.version>2.1.1</spring-modulith.version>
 		<okhttp.version>5.5.1</okhttp.version>
+		<!-- Linha 2.28.x da instrumentacao OTel = SDK 1.62.0 gerenciado pelo Spring Boot 4.1.1 -->
+		<opentelemetry-instrumentation.version>2.28.0-alpha</opentelemetry-instrumentation.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -77,6 +79,34 @@
 			<!-- RestClient.Builder usado pelos clients do Keycloak e do ViaCEP -->
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-restclient</artifactId>
+		</dependency>
+		<!-- Observabilidade (atelie-observability, docs/observability-agent-spec.md) -->
+		<dependency>
+			<!-- Health/probes e /actuator/prometheus na porta interna de gestao -->
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
+		<dependency>
+			<!-- Tracing (Micrometer -> OpenTelemetry) e exportacao OTLP de traces e logs -->
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-opentelemetry</artifactId>
+		</dependency>
+		<dependency>
+			<!-- Metricas expostas para scrape do Prometheus (spec 7): nao exportadas via OTLP -->
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-registry-prometheus</artifactId>
+		</dependency>
+		<dependency>
+			<!-- Liga o Logback ao SDK OpenTelemetry: logs vao ao collector com TraceId/SpanId nativos -->
+			<groupId>io.opentelemetry.instrumentation</groupId>
+			<artifactId>opentelemetry-logback-appender-1.0</artifactId>
+			<version>${opentelemetry-instrumentation.version}</version>
+		</dependency>
+		<dependency>
+			<!-- Spans e metricas nas fronteiras entre modulos do Spring Modulith -->
+			<groupId>org.springframework.modulith</groupId>
+			<artifactId>spring-modulith-observability-core</artifactId>
+			<scope>runtime</scope>
 		</dependency>
 		<dependency>
 			<groupId>org.flywaydb</groupId>
