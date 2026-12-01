@@ -1,6 +1,8 @@
 package br.com.ateliedigital.orders;
 
 import br.com.ateliedigital.accounts.service.StorePaymentAccounts;
+import br.com.ateliedigital.orders.audit.OrderAuditTrail;
+import br.com.ateliedigital.orders.audit.PaymentAuditTrail;
 import br.com.ateliedigital.orders.dtos.CheckoutRequest;
 import br.com.ateliedigital.orders.entities.ShippingQuote;
 import br.com.ateliedigital.orders.enums.PaymentStatus;
@@ -41,6 +43,8 @@ class CheckoutPixServiceJpaTest extends PostgresIntegrationTest {
     @Autowired EntityManager em;
     @Autowired PlatformTransactionManager manager;
     @Autowired JdbcTemplate jdbc;
+    @Autowired OrderAuditTrail orderAudit;
+    @Autowired PaymentAuditTrail paymentAudit;
     private final Instant now = Instant.parse("2026-11-27T12:00:00Z");
 
     private record Fixture(CheckoutDraftServiceImpl drafts, CheckoutPixServiceImpl pix,
@@ -67,8 +71,8 @@ class CheckoutPixServiceJpaTest extends PostgresIntegrationTest {
         var publisher = mock(PaymentExpirationPublisher.class);
         var tx = new TransactionTemplate(manager);
         var clock = Clock.fixed(now, ZoneOffset.UTC);
-        return new Fixture(new CheckoutDraftServiceImpl(checkouts, quotes, catalog, accounts, stock, em, tx, clock, 80),
-                new CheckoutPixServiceImpl(checkouts, payments, em, gateway, stock, tx, clock, publisher), gateway, publisher,
+        return new Fixture(new CheckoutDraftServiceImpl(checkouts, quotes, catalog, accounts, stock, em, tx, clock, 80, orderAudit, paymentAudit),
+                new CheckoutPixServiceImpl(checkouts, payments, em, gateway, stock, tx, clock, publisher, orderAudit, paymentAudit), gateway, publisher,
                 stock, customer, request);
     }
 
@@ -142,7 +146,7 @@ class CheckoutPixServiceJpaTest extends PostgresIntegrationTest {
         f.pix().issue(draft);
         when(f.gateway().get("pix_paid")).thenReturn(new PaymentGateway.Observation("pix_paid", "PAID", now.plusSeconds(900)));
         var settlement = new PaymentSettlementServiceImpl(checkouts, payments, em, f.gateway(), f.stock(),
-                new TransactionTemplate(manager), Clock.fixed(now.plusSeconds(20), ZoneOffset.UTC));
+                new TransactionTemplate(manager), Clock.fixed(now.plusSeconds(20), ZoneOffset.UTC), orderAudit, paymentAudit);
         assertEquals(PaymentStatus.PAID, settlement.reconcile(draft.paymentId()));
         assertEquals(PaymentStatus.PAID, settlement.reconcile(draft.paymentId()));
         assertEquals(4, f.stock().find(TestProductsAdapter.PRODUCT_A, null).available());
@@ -166,7 +170,7 @@ class CheckoutPixServiceJpaTest extends PostgresIntegrationTest {
         f.pix().issue(draft);
         when(f.gateway().get("pix_expired")).thenReturn(new PaymentGateway.Observation("pix_expired", "PENDING", now.plusSeconds(900)));
         var settlement = new PaymentSettlementServiceImpl(checkouts, payments, em, f.gateway(), f.stock(),
-                new TransactionTemplate(manager), Clock.fixed(now.plusSeconds(901), ZoneOffset.UTC));
+                new TransactionTemplate(manager), Clock.fixed(now.plusSeconds(901), ZoneOffset.UTC), orderAudit, paymentAudit);
         assertEquals(PaymentStatus.PENDING, settlement.reconcile(draft.paymentId()));
         assertEquals(4, f.stock().find(TestProductsAdapter.PRODUCT_A, null).available());
         when(f.gateway().get("pix_expired")).thenReturn(new PaymentGateway.Observation("pix_expired", "EXPIRED", now.plusSeconds(900)));
@@ -189,7 +193,7 @@ class CheckoutPixServiceJpaTest extends PostgresIntegrationTest {
         f.pix().issue(draft);
         when(f.gateway().get("pix_cancel")).thenReturn(new PaymentGateway.Observation("pix_cancel", "PENDING", now.plusSeconds(900)));
         var settlement = new PaymentSettlementServiceImpl(checkouts, payments, em, f.gateway(), f.stock(),
-                new TransactionTemplate(manager), Clock.fixed(now.plusSeconds(20), ZoneOffset.UTC));
+                new TransactionTemplate(manager), Clock.fixed(now.plusSeconds(20), ZoneOffset.UTC), orderAudit, paymentAudit);
         var cancellation = new CheckoutCancellationServiceImpl(checkouts, payments, settlement,
                 new TransactionTemplate(manager), Clock.fixed(now.plusSeconds(20), ZoneOffset.UTC));
         assertEquals(CheckoutStatus.CANCEL_REQUESTED, cancellation.request(f.customer(), draft.checkoutId()));

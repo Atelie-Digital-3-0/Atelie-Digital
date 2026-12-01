@@ -118,6 +118,19 @@ class ProductAuditIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void deletingOneVariationIsNotLoggedAsProductDeletion() {
+        StoreFixture store = StoreFixture.insert(jdbc, artisan.keycloakId());
+        ProductResponse product = productService.createProduct(artisan.keycloakId(), store.storeId(),
+                new CreateProductRequest("Prato", "Barro", List.of(
+                        new ProductVariationRequest(new BigDecimal("10.00"), null, null, null, null, null, 5, null, null, true),
+                        new ProductVariationRequest(new BigDecimal("11.00"), null, null, null, null, null, 5, null, null, false))));
+
+        productService.deleteVariation(artisan.keycloakId(), product.id(), product.variations().get(1).id());
+
+        assertEquals(0, logs(product.id()).size(), "o produto nao foi excluido");
+    }
+
+    @Test
     void rollbackLeavesNoLog() {
         transaction.executeWithoutResult(status -> {
             update(new BigDecimal("99.90"), 1, null);
