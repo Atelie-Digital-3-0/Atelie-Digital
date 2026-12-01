@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Encoding;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -32,9 +33,19 @@ import java.util.UUID;
 public class ProductController {
 
     private final ProductService productService;
+    private final AccountManagement accountManagement;
 
     public ProductController(ProductService productService) {
+        this(productService, null);
+    }
+
+    @Autowired
+    public ProductController(
+            ProductService productService,
+            AccountManagement accountManagement
+    ) {
         this.productService = productService;
+        this.accountManagement = accountManagement;
     }
 
     @PostMapping(
@@ -81,11 +92,14 @@ public class ProductController {
 
     @GetMapping("/products/{productId}")
     public ResponseEntity<ProductResponses.ProductResponse> getById(
+            JwtAuthenticationToken authentication,
             @PathVariable UUID productId
     ) {
-        return ResponseEntity.ok(
-                productService.getProductById(productId)
-        );
+        UUID accountId = resolveOptionalAccountId(authentication);
+        ProductResponses.ProductResponse response = accountId != null
+                ? productService.getProductById(productId, accountId)
+                : productService.getProductById(productId);
+        return ResponseEntity.ok(response);
     }
 
     @GetMapping("/stores/{storeId}/products")
@@ -319,6 +333,7 @@ public class ProductController {
 
     @GetMapping("/products/search")
     public ResponseEntity<Page<ProductResponses.ProductResponse>> search(
+            JwtAuthenticationToken authentication,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) UUID categoryId,
             @RequestParam(required = false) BigDecimal maxPrice,
@@ -328,8 +343,29 @@ public class ProductController {
                     direction = Sort.Direction.DESC
             ) Pageable pageable
     ) {
+        UUID accountId = resolveOptionalAccountId(authentication);
+        Page<ProductResponses.ProductResponse> response = accountId != null
+                ? productService.searchProducts(q, categoryId, maxPrice, pageable, accountId)
+                : productService.searchProducts(q, categoryId, maxPrice, pageable);
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/products/me/favorites")
+    @Operation(summary = "Listar produtos por lista de IDs com indicacao de favorito")
+    public ResponseEntity<ProductResponses.ProductListResponse> getFavoriteProducts(
+            JwtAuthenticationToken authentication,
+            @RequestBody List<UUID> productIds
+    ) {
+        UUID accountId = resolveOptionalAccountId(authentication);
         return ResponseEntity.ok(
-                productService.searchProducts(q, categoryId, maxPrice, pageable)
+                productService.getProductsByIds(productIds, accountId)
         );
+    }
+
+    private UUID resolveOptionalAccountId(JwtAuthenticationToken authentication) {
+        if (authentication == null || accountManagement == null) {
+            return null;
+        }
+        return accountManagement.findAccountId(authentication).orElse(null);
     }
 }

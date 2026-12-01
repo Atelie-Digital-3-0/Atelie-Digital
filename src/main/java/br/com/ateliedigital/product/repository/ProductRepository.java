@@ -8,6 +8,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -21,6 +23,16 @@ public interface ProductRepository extends JpaRepository<ProductModel, UUID> {
             """)
     Optional<ProductModel> findActiveById(
             @Param("productId") UUID productId
+    );
+
+    @Query("""
+            SELECT p
+            FROM ProductModel p
+            WHERE p.id IN :productIds
+              AND p.isDeleted = false
+            """)
+    List<ProductModel> findActiveByIdIn(
+            @Param("productIds") Collection<UUID> productIds
     );
 
     @Query("""
