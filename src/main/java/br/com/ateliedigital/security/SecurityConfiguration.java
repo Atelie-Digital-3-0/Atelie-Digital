@@ -1,5 +1,6 @@
 package br.com.ateliedigital.security;
 
+import br.com.ateliedigital.observability.TraceIdResponseFilter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.HttpMethod;
@@ -57,8 +58,10 @@ public class SecurityConfiguration {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(allowedOrigins.stream().filter(origin -> !origin.isBlank()).toList());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key"));
-        configuration.setExposedHeaders(List.of("Location"));
+        // traceparent/tracestate/baggage: o atelie-web (Grafana Faro) propaga o trace do navegador para a API.
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key",
+                "traceparent", "tracestate", "baggage"));
+        configuration.setExposedHeaders(List.of("Location", TraceIdResponseFilter.HEADER));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", configuration);
         return source;
