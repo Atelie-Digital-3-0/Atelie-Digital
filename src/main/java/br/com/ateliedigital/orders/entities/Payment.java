@@ -56,6 +56,9 @@ public class Payment {
         this.updatedAt = now;
     }
     public PaymentStatus status() { return status; }
+    public int attemptNumber() { return attemptNumber; }
+    public long expectedFee() { return expectedFee; }
+    public Instant paidAt() { return paidAt; }
     public boolean feeDivergence() { return actualFee != null && actualFee > expectedFee; }
     public void creationUnknown(Instant nextCheck) {
         if (nextCheck == null || nextCheck.isBefore(createdAt)) throw new IllegalArgumentException("Invalid reconciliation time");

@@ -12,6 +12,7 @@ import java.math.RoundingMode;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 
 /**
  * O que o módulo product audita: o preço e o estoque das variações e a exclusão lógica de produtos. Antes de alterar
@@ -42,6 +43,17 @@ public class ProductAuditTrail {
         if (!changes.isEmpty()) {
             audit.record(AuditAction.UPDATE, PRODUCT_VARIATIONS, variation.getId(), changes,
                     "Atualização de registro em " + PRODUCT_VARIATIONS + ".");
+        }
+    }
+
+    /**
+     * Baixa ou devolucao de estoque feita por SQL direto (reserva de estoque das vendas), que nao passa pelo retrato
+     * de {@code snapshot}. Informe o estoque antes e depois da mudanca.
+     */
+    public void stockChanged(UUID variationId, int oldStock, int newStock, String reason) {
+        if (oldStock != newStock) {
+            audit.record(AuditAction.UPDATE, PRODUCT_VARIATIONS, variationId,
+                    Map.of("stock", new AuditChange(String.valueOf(oldStock), String.valueOf(newStock))), reason);
         }
     }
 

@@ -2,6 +2,8 @@ package br.com.ateliedigital.orders;
 
 import br.com.ateliedigital.accounts.service.CustomerAddressAccess;
 import br.com.ateliedigital.accounts.service.StorePaymentAccounts;
+import br.com.ateliedigital.orders.audit.OrderAuditTrail;
+import br.com.ateliedigital.orders.audit.PaymentAuditTrail;
 import br.com.ateliedigital.orders.dtos.CheckoutRequest;
 import br.com.ateliedigital.orders.integrations.ShippingGateway;
 import br.com.ateliedigital.product.testsupport.TestProductsAdapter;
@@ -34,6 +36,8 @@ class ShippingQuoteFlowJpaTest extends PostgresIntegrationTest {
     @Autowired EntityManager em;
     @Autowired PlatformTransactionManager manager;
     @Autowired JdbcTemplate jdbc;
+    @Autowired OrderAuditTrail orderAudit;
+    @Autowired PaymentAuditTrail paymentAudit;
 
     @Test void quotesTwoStoresAndCheckoutAcceptsSelectedOptions() {
         var now = Instant.parse("2026-11-27T12:00:00Z");
@@ -68,7 +72,7 @@ class ShippingQuoteFlowJpaTest extends PostgresIntegrationTest {
         var selections = options.stream().map(o -> new CheckoutRequest.ShippingSelection(
                 o.storeId(), o.quoteId(), o.serviceId())).toList();
         var checkout = new CheckoutDraftServiceImpl(checkouts, quotes, catalog, accounts, stock, em,
-                new TransactionTemplate(manager), clock, 80).create(customer, "quoted", new CheckoutRequest(address, items, selections));
+                new TransactionTemplate(manager), clock, 80, orderAudit, paymentAudit).create(customer, "quoted", new CheckoutRequest(address, items, selections));
         assertEquals(33_000L, jdbc.queryForObject("select total_amount from orders.checkouts where id=?",
                 Long.class, checkout.checkoutId()));
         verify(gateway, times(2)).quote(any());
