@@ -8,6 +8,7 @@ import org.springframework.amqp.core.QueueBuilder;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -50,9 +51,14 @@ public class PaymentExpirationRabbitConfiguration {
                                            @Qualifier("ordersPaymentDeadExchange") DirectExchange ordersPaymentDeadExchange) {
         return BindingBuilder.bind(ordersPaymentDeadQueue).to(ordersPaymentDeadExchange).with("failed");
     }
-    @Bean PaymentExpirationPublisher ordersExpirationPublisher(ConnectionFactory connectionFactory, ObjectMapper mapper) {
+    @Bean PaymentExpirationPublisher ordersExpirationPublisher(ConnectionFactory connectionFactory, ObjectMapper mapper,
+                                                               ApplicationContext applicationContext) {
         var rabbit = new RabbitTemplate(connectionFactory);
         rabbit.setMandatory(true);
+        // Template criado manualmente nao recebe a configuracao do Boot: sem isto o envio nao gera span PRODUCER
+        // nem injeta traceparent/tracestate nos headers AMQP. O contexto fornece o ObservationRegistry.
+        rabbit.setObservationEnabled(true);
+        rabbit.setApplicationContext(applicationContext);
         return new RabbitPaymentExpirationPublisher(rabbit, mapper, Clock.systemUTC());
     }
     @Bean PaymentExpirationConsumer ordersPaymentExpirationConsumer(PaymentSettlementService settlement,

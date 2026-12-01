@@ -5,6 +5,8 @@ import br.com.ateliedigital.accounts.service.AccountService;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.Ticker;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.binder.cache.CaffeineCacheMetrics;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -67,9 +69,14 @@ public class AccountCompletionInterceptor implements HandlerInterceptor {
     private final Cache<UUID, Boolean> existingAccounts;
     private final boolean cacheEnabled;
 
+    /** Nome do cache nas metricas {@code cache_*} (hit ratio no dashboard do atelie-core). */
+    static final String CACHE_NAME = "account-completion";
+
     @Autowired
-    public AccountCompletionInterceptor(AccountRepository accountRepository, AccountCompletionProperties properties) {
+    public AccountCompletionInterceptor(AccountRepository accountRepository, AccountCompletionProperties properties,
+                                        MeterRegistry meterRegistry) {
         this(accountRepository, properties, Ticker.systemTicker());
+        CaffeineCacheMetrics.monitor(meterRegistry, existingAccounts, CACHE_NAME);
     }
 
     AccountCompletionInterceptor(AccountRepository accountRepository, AccountCompletionProperties properties,
@@ -81,6 +88,7 @@ public class AccountCompletionInterceptor implements HandlerInterceptor {
                 .maximumSize(properties.cacheMaxSize())
                 .expireAfterWrite(properties.cacheTtl())
                 .ticker(ticker)
+                .recordStats()
                 .build();
     }
 

@@ -67,8 +67,12 @@ spring:
     publisher-returns: true
     template:
       mandatory: true
+      # Span PRODUCER + traceparent/tracestate nos headers AMQP (payload intocado)
+      observation-enabled: true
     listener:
       simple:
+        # Span CONSUMER ligado ao produtor a partir dos headers AMQP
+        observation-enabled: true
         default-requeue-rejected: false
         retry:
           enabled: true
@@ -123,6 +127,8 @@ management:
       percentiles-histogram:
         http.server.requests: true
         http.client.requests: true
+        atelie.external.call: true
+        atelie.job.execution: true
   otlp:
     metrics:
       export:
