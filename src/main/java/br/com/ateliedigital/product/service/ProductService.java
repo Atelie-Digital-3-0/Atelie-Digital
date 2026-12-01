@@ -4,6 +4,7 @@ import br.com.ateliedigital.exceptions.ResourceNotFoundException;
 import br.com.ateliedigital.exceptions.RuleConflit;
 import br.com.ateliedigital.exceptions.VioletedRule;
 import br.com.ateliedigital.outbox.OutboxManagement;
+import br.com.ateliedigital.product.audit.ProductAuditTrail;
 import br.com.ateliedigital.product.dto.requests.ProductRequests;
 import br.com.ateliedigital.product.dto.responses.ProductResponses;
 import br.com.ateliedigital.product.mapper.ProductImageMapper;
@@ -32,6 +33,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -53,6 +55,8 @@ public class ProductService {
 
     private final StorageService storageService;
 
+    private final ProductAuditTrail auditTrail;
+
     public ProductService(
             ProductRepository productRepository,
             ProductVariationRepository variationRepository,
@@ -62,7 +66,8 @@ public class ProductService {
             ProductVariationMapper variationMapper,
             ProductImageMapper imageMapper,
             OutboxManagement outboxManagement,
-            StorageService storageService
+            StorageService storageService,
+            ProductAuditTrail auditTrail
     ) {
         this.productRepository = productRepository;
         this.variationRepository = variationRepository;
@@ -73,6 +78,7 @@ public class ProductService {
         this.imageMapper = imageMapper;
         this.outboxManagement = outboxManagement;
         this.storageService = storageService;
+        this.auditTrail = auditTrail;
     }
 
     /**
@@ -315,9 +321,12 @@ public class ProductService {
             );
         }
 
+        Map<String, String> before = auditTrail.snapshot(variation);
+
         variationMapper.updateEntity(request, variation);
 
         variationRepository.save(variation);
+        auditTrail.variationUpdated(before, variation);
 
         replaceImagesIfProvided(
                 artisanId,
@@ -325,6 +334,7 @@ public class ProductService {
                 variationId,
                 replacementImages
         );
+        auditTrail.variationUpdated(before, variation);
 
         return toResponse(product);
     }
@@ -410,6 +420,7 @@ public class ProductService {
         product.setDeleted(true);
 
         productRepository.save(product);
+        auditTrail.productDeleted(product);
     }
 
     /**
@@ -459,6 +470,7 @@ public class ProductService {
 
         variation.setDeleted(true);
         variationRepository.save(variation);
+        auditTrail.productDeleted(product);
     }
 
 

@@ -4,6 +4,7 @@ import br.com.ateliedigital.exceptions.ResourceNotFoundException;
 import br.com.ateliedigital.exceptions.RuleConflit;
 import br.com.ateliedigital.exceptions.VioletedRule;
 import br.com.ateliedigital.outbox.OutboxManagement;
+import br.com.ateliedigital.product.audit.ProductAuditTrail;
 import br.com.ateliedigital.product.dto.requests.ProductRequests;
 import br.com.ateliedigital.product.dto.responses.ProductResponses;
 import br.com.ateliedigital.product.mapper.ProductImageMapper;
@@ -75,6 +76,9 @@ class ProductServiceTest {
 
     @Mock
     private StorageService storageService;
+
+    @Mock
+    private ProductAuditTrail auditTrail;
 
     @InjectMocks
     private ProductService productService;
@@ -521,8 +525,11 @@ class ProductServiceTest {
 
         assertNotNull(result);
 
-        verify(variationMapper).updateEntity(request, variation);
-        verify(variationRepository).save(variation);
+        var order = inOrder(auditTrail, variationMapper, variationRepository);
+        order.verify(auditTrail).snapshot(variation);
+        order.verify(variationMapper).updateEntity(request, variation);
+        order.verify(variationRepository).save(variation);
+        order.verify(auditTrail).variationUpdated(anyMap(), same(variation));
     }
 
     @Test
@@ -600,6 +607,11 @@ class ProductServiceTest {
                 eq(new StorageObjectDeletionPayload("products/old-image.png"))
         );
         verify(imageRepository, times(2)).saveAll(anyList());
+        var order = inOrder(auditTrail, variationMapper, variationRepository);
+        order.verify(auditTrail).snapshot(variation);
+        order.verify(variationMapper).updateEntity(request, variation);
+        order.verify(variationRepository).save(variation);
+        order.verify(auditTrail).variationUpdated(anyMap(), same(variation));
     }
 
     @Test
@@ -689,6 +701,7 @@ class ProductServiceTest {
 
         verify(variationRepository).saveAll(List.of(variation));
         verify(productRepository).save(product);
+        verify(auditTrail).productDeleted(product);
     }
 
     @Test
@@ -751,6 +764,7 @@ class ProductServiceTest {
         assertFalse(variation.isDeleted());
         verifyNoInteractions(imageRepository);
         verify(variationRepository, never()).save(any());
+        verify(auditTrail).productDeleted(product);
     }
 
     @Test
@@ -774,6 +788,7 @@ class ProductServiceTest {
                 .findActiveByProductId(any());
 
         verify(productRepository, never()).save(any());
+        verifyNoInteractions(auditTrail);
     }
 
     @Test
