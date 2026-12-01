@@ -57,6 +57,10 @@ public class OutboxEvent {
     @Column(columnDefinition = "TEXT")
     private String lastError;
 
+    /** Contexto W3C de quem gravou o evento (ver {@code OutboxTraceContext}); nulo quando nao havia trace. */
+    @Column(length = 512)
+    private String traceContext;
+
     @PrePersist
     protected void onCreate() {
         Instant now = Instant.now();

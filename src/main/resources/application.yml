@@ -185,6 +185,8 @@ atelie:
   outbox:
     enabled: true
     poll-interval-ms: 5000
+    # Atualizacao dos gauges atelie.outbox.backlog / atelie.outbox.oldest_pending.age
+    metrics-interval-ms: 15000
   accounts:
     subaccounts:
       enabled: true
