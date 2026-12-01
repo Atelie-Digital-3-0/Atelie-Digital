@@ -1,5 +1,7 @@
 package br.com.ateliedigital.orders.services;
 
+import br.com.ateliedigital.orders.audit.OrderAuditTrail;
+import br.com.ateliedigital.orders.audit.PaymentAuditTrail;
 import br.com.ateliedigital.orders.entities.Order;
 import br.com.ateliedigital.orders.entities.PaymentSplit;
 import br.com.ateliedigital.orders.entities.Shipment;
@@ -24,10 +26,13 @@ public class CheckoutPixServiceImpl implements CheckoutPixService {
     private final TransactionTemplate transactions;
     private final Clock clock;
     private final PaymentExpirationPublisher expirationPublisher;
+    private final OrderAuditTrail orderAudit;
+    private final PaymentAuditTrail paymentAudit;
     public CheckoutPixServiceImpl(CheckoutRepository checkouts, PaymentRepository payments,
                                   EntityManager em, PaymentGateway gateway, StockReservations stock,
                                   TransactionTemplate transactions, Clock clock,
-                                  PaymentExpirationPublisher expirationPublisher) {
+                                  PaymentExpirationPublisher expirationPublisher,
+                                  OrderAuditTrail orderAudit, PaymentAuditTrail paymentAudit) {
         this.checkouts = checkouts;
         this.payments = payments;
         this.em = em;
@@ -36,6 +41,8 @@ public class CheckoutPixServiceImpl implements CheckoutPixService {
         this.transactions = transactions;
         this.clock = clock;
         this.expirationPublisher = expirationPublisher;
+        this.orderAudit = orderAudit;
+        this.paymentAudit = paymentAudit;
     }
 
     @Override public Result issue(CheckoutDraftService.Result draft) {
@@ -63,7 +70,9 @@ public class CheckoutPixServiceImpl implements CheckoutPixService {
             var result = transactions.execute(tx -> {
                 var checkout = checkouts.lockById(draft.checkoutId()).orElseThrow();
                 var payment = payments.findById(draft.paymentId()).orElseThrow();
+                var before = paymentAudit.snapshot(payment);
                 payment.recordCreated(pix.externalId(), pix.expiresAt(), pix.brCode());
+                paymentAudit.pixCreated(before, payment);
                 checkout.paymentCreated();
                 return new Result(checkout.id(), payment.id(), payment.status(), payment.brCode());
             });
@@ -92,7 +101,9 @@ public class CheckoutPixServiceImpl implements CheckoutPixService {
         return transactions.execute(tx -> {
             var checkout = checkouts.lockById(draft.checkoutId()).orElseThrow();
             var payment = payments.findById(draft.paymentId()).orElseThrow();
+            var before = paymentAudit.snapshot(payment);
             payment.creationUnknown(clock.instant().plusSeconds(60));
+            paymentAudit.creationUnknown(before, payment);
             checkout.requireReconciliation();
             return new Result(checkout.id(), payment.id(), payment.status(), null);
         });
@@ -102,10 +113,14 @@ public class CheckoutPixServiceImpl implements CheckoutPixService {
         return transactions.execute(tx -> {
             var checkout = checkouts.lockById(draft.checkoutId()).orElseThrow();
             var payment = payments.findById(draft.paymentId()).orElseThrow();
+            var paymentBefore = paymentAudit.snapshot(payment);
             payment.failCreationDefinitively();
+            paymentAudit.creationRejected(paymentBefore, payment);
             for (var order : em.createQuery("select o from Order o where o.checkout.id=:id", Order.class)
                     .setParameter("id", checkout.id()).getResultList()) {
+                var orderBefore = orderAudit.snapshot(order);
                 order.cancel();
+                orderAudit.orderCancelledByRejectedPix(orderBefore, order);
                 for (var shipment : em.createQuery("select s from Shipment s where s.order.id=:id", Shipment.class)
                         .setParameter("id", order.id()).getResultList()) shipment.cancel();
             }

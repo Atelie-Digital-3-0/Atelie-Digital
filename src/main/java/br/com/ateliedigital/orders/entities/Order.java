@@ -28,6 +28,8 @@ public class Order {
     public long shippingAmount() { return shippingAmount; }
     public long totalAmount() { return totalAmount; }
     public OrderStatus status() { return status; }
+    public long commissionAmount() { return commissionAmount; }
+    public Checkout checkout() { return checkout; }
     public void markPaid() { transition(OrderStatus.PENDING, OrderStatus.PAID); }
     public void markProcessing() { transition(OrderStatus.PAID, OrderStatus.PROCESSING); }
     public void markShipped() { transition(OrderStatus.PROCESSING, OrderStatus.SHIPPED); }

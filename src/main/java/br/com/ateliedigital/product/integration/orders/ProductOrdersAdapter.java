@@ -1,6 +1,7 @@
 package br.com.ateliedigital.product.integration.orders;
 
 import br.com.ateliedigital.product.api.ProductCatalog;
+import br.com.ateliedigital.product.audit.ProductAuditTrail;
 import br.com.ateliedigital.product.api.ProductSnapshot;
 import br.com.ateliedigital.product.api.StockReservations;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -32,9 +33,11 @@ public class ProductOrdersAdapter implements ProductCatalog, StockReservations {
             """;
 
     private final JdbcTemplate jdbc;
+    private final ProductAuditTrail auditTrail;
 
-    public ProductOrdersAdapter(JdbcTemplate jdbc) {
+    public ProductOrdersAdapter(JdbcTemplate jdbc, ProductAuditTrail auditTrail) {
         this.jdbc = jdbc;
+        this.auditTrail = auditTrail;
     }
 
     @Override
@@ -91,6 +94,8 @@ public class ProductOrdersAdapter implements ProductCatalog, StockReservations {
             var variation = locked.get(index++);
             jdbc.update("update product.product_variations set stock = stock - ?, updated_at = current_timestamp where id = ?",
                     entry.getValue(), variation.id());
+            auditTrail.stockChanged(variation.id(), variation.stock(), variation.stock() - entry.getValue(),
+                    "Reserva de estoque do checkout " + checkoutId + ".");
             jdbc.update("""
                     insert into product.stock_reservation_items (checkout_id, product_id, variation_id, quantity)
                     values (?, ?, ?, ?)
@@ -119,8 +124,14 @@ public class ProductOrdersAdapter implements ProductCatalog, StockReservations {
         if (state == null || "RELEASED".equals(state)) return;
         if ("CONFIRMED".equals(state)) throw new IllegalStateException("Confirmed stock cannot be released");
         for (var entry : reservationItems(checkoutId).entrySet()) {
-            jdbc.update("update product.product_variations set stock = stock + ?, updated_at = current_timestamp where id = ?",
-                    entry.getValue(), entry.getKey().variationId());
+            var variationId = entry.getKey().variationId();
+            var returned = jdbc.query("update product.product_variations set stock = stock + ?,"
+                            + " updated_at = current_timestamp where id = ? returning stock",
+                    (rs, row) -> rs.getInt(1), entry.getValue(), variationId);
+            for (var newStock : returned) {
+                auditTrail.stockChanged(variationId, newStock - entry.getValue(), newStock,
+                        "Devolução de estoque do checkout " + checkoutId + ".");
+            }
         }
         jdbc.update("update product.stock_reservations set status = 'RELEASED', updated_at = current_timestamp where checkout_id = ?",
                 checkoutId);

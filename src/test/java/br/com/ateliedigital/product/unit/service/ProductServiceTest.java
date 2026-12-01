@@ -764,7 +764,7 @@ class ProductServiceTest {
         assertFalse(variation.isDeleted());
         verifyNoInteractions(imageRepository);
         verify(variationRepository, never()).save(any());
-        verify(auditTrail).productDeleted(product);
+        verifyNoInteractions(auditTrail);
     }
 
     @Test

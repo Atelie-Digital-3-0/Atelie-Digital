@@ -1,6 +1,8 @@
 package br.com.ateliedigital.orders.services;
 
 import br.com.ateliedigital.accounts.service.StorePaymentAccounts;
+import br.com.ateliedigital.orders.audit.OrderAuditTrail;
+import br.com.ateliedigital.orders.audit.PaymentAuditTrail;
 import br.com.ateliedigital.orders.dtos.CheckoutRequest;
 import br.com.ateliedigital.orders.entities.*;
 import br.com.ateliedigital.product.api.StockReservations;
@@ -26,11 +28,14 @@ public class CheckoutDraftServiceImpl implements CheckoutDraftService {
     private final TransactionTemplate transactions;
     private final Clock clock;
     private final long expectedPixFee;
+    private final OrderAuditTrail orderAudit;
+    private final PaymentAuditTrail paymentAudit;
 
     public CheckoutDraftServiceImpl(CheckoutRepository checkouts, ShippingQuoteRepository quotes,
                                     CheckoutCatalogService catalog, StorePaymentAccounts accounts,
                                     StockReservations stock, EntityManager em,
-                                    TransactionTemplate transactions, Clock clock, long expectedPixFee) {
+                                    TransactionTemplate transactions, Clock clock, long expectedPixFee,
+                                    OrderAuditTrail orderAudit, PaymentAuditTrail paymentAudit) {
         this.checkouts = checkouts;
         this.quotes = quotes;
         this.catalog = catalog;
@@ -40,6 +45,8 @@ public class CheckoutDraftServiceImpl implements CheckoutDraftService {
         this.transactions = transactions;
         this.clock = clock;
         this.expectedPixFee = expectedPixFee;
+        this.orderAudit = orderAudit;
+        this.paymentAudit = paymentAudit;
     }
 
     @Override
@@ -92,12 +99,14 @@ public class CheckoutDraftServiceImpl implements CheckoutDraftService {
                 em.persist(checkout);
                 var payment = new Payment(checkout, 1, amounts.total(), expectedPixFee, now);
                 em.persist(payment);
+                paymentAudit.paymentCreated(payment);
                 var reservations = new ArrayList<StockReservations.ReservationRequest>();
                 for (var split : amounts.splits()) {
                     var quote = selectedQuotes.get(split.storeId());
                     var order = new Order(checkout, split.storeId(), split, quote.priceInCents(),
                             quote.destinationSnapshot(), quote.originSnapshot(), now);
                     em.persist(order);
+                    orderAudit.orderCreated(order);
                     for (var line : groups.get(split.storeId())) {
                         var product = line.product();
                         em.persist(new OrderItem(order, product.productId(), product.skuId(), product.name(),
