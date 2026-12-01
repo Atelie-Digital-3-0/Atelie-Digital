@@ -607,6 +607,11 @@ class ProductServiceTest {
                 eq(new StorageObjectDeletionPayload("products/old-image.png"))
         );
         verify(imageRepository, times(2)).saveAll(anyList());
+        var order = inOrder(auditTrail, variationMapper, variationRepository);
+        order.verify(auditTrail).snapshot(variation);
+        order.verify(variationMapper).updateEntity(request, variation);
+        order.verify(variationRepository).save(variation);
+        order.verify(auditTrail).variationUpdated(anyMap(), same(variation));
     }
 
     @Test
@@ -759,6 +764,7 @@ class ProductServiceTest {
         assertFalse(variation.isDeleted());
         verifyNoInteractions(imageRepository);
         verify(variationRepository, never()).save(any());
+        verify(auditTrail).productDeleted(product);
     }
 
     @Test

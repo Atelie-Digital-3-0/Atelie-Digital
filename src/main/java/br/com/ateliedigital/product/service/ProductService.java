@@ -334,6 +334,7 @@ public class ProductService {
                 variationId,
                 replacementImages
         );
+        auditTrail.variationUpdated(before, variation);
 
         return toResponse(product);
     }
@@ -469,6 +470,7 @@ public class ProductService {
 
         variation.setDeleted(true);
         variationRepository.save(variation);
+        auditTrail.productDeleted(product);
     }
 
 
