@@ -1,5 +1,7 @@
 package br.com.ateliedigital.store.dto.requests;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.util.UUID;
@@ -29,6 +31,8 @@ public class StoreRequests {
             String description,
 
             @NotNull(message = "O ID da categoria é obrigatório")
+            @JsonProperty("category_id")
+            @JsonAlias("categoryId")
             UUID categoryId,
 
             @Valid

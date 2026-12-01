@@ -1,5 +1,7 @@
 package br.com.ateliedigital.store.dto.requests;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.*;
 
 public class StoreAddressRequests {
@@ -23,6 +25,8 @@ public class StoreAddressRequests {
 
             @NotBlank(message = "O CEP é obrigatório")
             @Pattern(regexp = "^\\d{5}-?\\d{3}$", message = "CEP em formato inválido. Use 00000-000")
+            @JsonProperty("zip_code")
+            @JsonAlias("zipCode")
             String zipCode,
 
             @Size(max = 255)
@@ -35,6 +39,8 @@ public class StoreAddressRequests {
             @Size(max = 255) String neighborhood,
             @Size(max = 100) String city,
             @Size(min = 2, max = 2) String state,
+            @JsonProperty("zip_code")
+            @JsonAlias("zipCode")
             @Pattern(regexp = "^\\d{5}-?\\d{3}$") String zipCode,
             @Size(max = 255) String complement
     ) {}

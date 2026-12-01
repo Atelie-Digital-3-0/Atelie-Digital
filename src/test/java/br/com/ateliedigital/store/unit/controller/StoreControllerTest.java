@@ -113,14 +113,14 @@ public class StoreControllerTest {
                    "phone": "(84) 99999-9999",
                    "email": "contato@atelieartesanal.com",
                    "description": "Produtos feitos à mão",
-                   "categoryId": "%s",
+                   "category_id": "%s",
                    "address": {
                        "street": "Rua Principal",
                        "number": "100",
                        "neighborhood": "Centro",
                        "city": "Pau dos Ferros",
                        "state": "RN",
-                       "zipCode": "59900-000",
+                       "zip_code": "59900-000",
                        "complement": "Próximo à praça"
                     }
                 }
