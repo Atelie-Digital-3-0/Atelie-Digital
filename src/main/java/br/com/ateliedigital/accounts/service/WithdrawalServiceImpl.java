@@ -1,5 +1,6 @@
 package br.com.ateliedigital.accounts.service;
 
+import br.com.ateliedigital.accounts.audit.WithdrawalAuditTrail;
 import br.com.ateliedigital.accounts.integration.abacatepay.SubAccountGateway;
 import br.com.ateliedigital.accounts.integration.abacatepay.WithdrawalGateway;
 import br.com.ateliedigital.accounts.model.SubAccount;
@@ -26,10 +27,12 @@ public class WithdrawalServiceImpl implements WithdrawalService {
     private final WithdrawalGateway gateway;
     private final TransactionTemplate transactions;
     private final Clock clock;
+    private final WithdrawalAuditTrail auditTrail;
 
     public WithdrawalServiceImpl(StoreOwnership ownership, AccountRepository owners, SubAccountRepository accounts,
                                  WithdrawalRepository withdrawals, SubAccountGateway subAccountGateway,
-                                 WithdrawalGateway gateway, TransactionTemplate transactions, Clock clock) {
+                                 WithdrawalGateway gateway, TransactionTemplate transactions, Clock clock,
+                                 WithdrawalAuditTrail auditTrail) {
         this.ownership = ownership;
         this.owners = owners;
         this.accounts = accounts;
@@ -38,6 +41,7 @@ public class WithdrawalServiceImpl implements WithdrawalService {
         this.gateway = gateway;
         this.transactions = transactions;
         this.clock = clock;
+        this.auditTrail = auditTrail;
     }
 
     @Override public View request(UUID storeId, UUID ownerId, String key, long amount) {
@@ -69,7 +73,9 @@ public class WithdrawalServiceImpl implements WithdrawalService {
             long reserved = withdrawals.reservedAmount(locked.id());
             if (amount > remote.availableBalance() || reserved > remote.availableBalance() - amount)
                 throw new RuleConflit("Insufficient available balance");
-            return new Draft(withdrawals.saveAndFlush(new Withdrawal(locked.id(), externalId, amount, clock.instant())), true);
+            var created = withdrawals.saveAndFlush(new Withdrawal(locked.id(), externalId, amount, clock.instant()));
+            auditTrail.requested(created);
+            return new Draft(created, true);
         });
         if (!draft.created()) return replay(storeId, draft.withdrawal(), amount);
         try {
@@ -77,11 +83,20 @@ public class WithdrawalServiceImpl implements WithdrawalService {
             if (!account.providerExternalId().equals(result.subAccountId()) || !externalId.equals(result.externalId())
                     || result.amount() != amount || result.netAmount() != amount - result.fee())
                 throw new IllegalStateException("Withdrawal result mismatch");
-            transactions.executeWithoutResult(tx -> withdrawals.findByExternalId(externalId).orElseThrow()
-                    .apply(result.providerId(), result.fee(), result.status()));
+            transactions.executeWithoutResult(tx -> {
+                var withdrawal = withdrawals.findByExternalId(externalId).orElseThrow();
+                var before = auditTrail.snapshot(withdrawal);
+                withdrawal.apply(result.providerId(), result.fee(), result.status());
+                auditTrail.providerResponded(before, withdrawal);
+            });
         } catch (RuntimeException uncertain) {
             // A transport failure can occur after the provider executed the Pix. Never submit again automatically.
-            transactions.executeWithoutResult(tx -> withdrawals.findByExternalId(externalId).orElseThrow().markUnknown());
+            transactions.executeWithoutResult(tx -> {
+                var withdrawal = withdrawals.findByExternalId(externalId).orElseThrow();
+                var before = auditTrail.snapshot(withdrawal);
+                withdrawal.markUnknown();
+                auditTrail.outcomeUnknown(before, withdrawal);
+            });
         }
         return view(withdrawals.findByExternalId(externalId).orElseThrow());
     }

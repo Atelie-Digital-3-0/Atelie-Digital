@@ -1,5 +1,6 @@
 package br.com.ateliedigital.accounts.service;
 
+import br.com.ateliedigital.accounts.audit.WithdrawalAuditTrail;
 import br.com.ateliedigital.accounts.model.WithdrawalEvent;
 import br.com.ateliedigital.accounts.repository.WithdrawalEventRepository;
 import br.com.ateliedigital.accounts.repository.WithdrawalRepository;
@@ -26,19 +27,22 @@ public class WithdrawalWebhookIngestionImpl implements WithdrawalWebhookIngestio
     private final byte[] expectedSecret;
     private final byte[] signingKey;
     private final boolean development;
+    private final WithdrawalAuditTrail auditTrail;
 
     public WithdrawalWebhookIngestionImpl(WithdrawalRepository withdrawals, WithdrawalEventRepository events,
                                           TransactionTemplate transactions, ObjectMapper mapper,
-                                          String secret, String signingKey, boolean development) {
-        this(withdrawals, events, transactions, mapper, Clock.systemUTC(), secret, signingKey, development);
+                                          String secret, String signingKey, boolean development,
+                                          WithdrawalAuditTrail auditTrail) {
+        this(withdrawals, events, transactions, mapper, Clock.systemUTC(), secret, signingKey, development, auditTrail);
     }
     public WithdrawalWebhookIngestionImpl(WithdrawalRepository withdrawals, WithdrawalEventRepository events,
                                           TransactionTemplate transactions, ObjectMapper mapper, Clock clock,
-                                          String secret, String signingKey, boolean development) {
+                                          String secret, String signingKey, boolean development,
+                                          WithdrawalAuditTrail auditTrail) {
         if (secret == null || secret.length() < 32 || signingKey == null || signingKey.isBlank())
             throw new IllegalArgumentException("Webhook verification configuration required");
         this.withdrawals = withdrawals; this.events = events; this.transactions = transactions;
-        this.mapper = mapper; this.clock = clock; this.development = development;
+        this.mapper = mapper; this.clock = clock; this.development = development; this.auditTrail = auditTrail;
         expectedSecret = secret.getBytes(StandardCharsets.UTF_8);
         this.signingKey = signingKey.getBytes(StandardCharsets.UTF_8);
     }
@@ -87,7 +91,9 @@ public class WithdrawalWebhookIngestionImpl implements WithdrawalWebhookIngestio
             var withdrawal = withdrawals.lockByExternalId(event.externalId()).orElse(null);
             if (withdrawal == null || withdrawal.amount() != event.amount())
                 throw new IllegalStateException("Withdrawal event amount mismatch");
+            var before = auditTrail.snapshot(withdrawal);
             withdrawal.apply(event.providerId(), event.fee(), event.providerStatus());
+            auditTrail.providerEventApplied(before, withdrawal);
             event.processed(clock.instant());
             events.save(event);
         });
