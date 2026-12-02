@@ -1,5 +1,6 @@
 package br.com.ateliedigital.accounts.service;
 
+import br.com.ateliedigital.accounts.audit.SubAccountAuditTrail;
 import br.com.ateliedigital.accounts.integration.abacatepay.SubAccountGateway;
 import br.com.ateliedigital.accounts.model.SubAccount;
 import br.com.ateliedigital.accounts.repository.AccountRepository;
@@ -17,15 +18,17 @@ public class SubAccountServiceImpl implements SubAccountService {
     private final SubAccountGateway gateway;
     private final TransactionTemplate transactions;
     private final Clock clock;
+    private final SubAccountAuditTrail auditTrail;
     public SubAccountServiceImpl(StoreOwnership ownership, AccountRepository owners,
                                  SubAccountRepository accounts, SubAccountGateway gateway,
-                                 TransactionTemplate transactions, Clock clock) {
+                                 TransactionTemplate transactions, Clock clock, SubAccountAuditTrail auditTrail) {
         this.ownership = ownership;
         this.owners = owners;
         this.accounts = accounts;
         this.gateway = gateway;
         this.transactions = transactions;
         this.clock = clock;
+        this.auditTrail = auditTrail;
     }
     @Override public View provision(UUID storeId, UUID ownerId) {
         requireOwner(storeId, ownerId);
@@ -40,7 +43,10 @@ public class SubAccountServiceImpl implements SubAccountService {
         }
         var candidate = new SubAccount(storeId, UUID.randomUUID(), clock.instant());
         try {
-            transactions.executeWithoutResult(tx -> accounts.saveAndFlush(candidate));
+            transactions.executeWithoutResult(tx -> {
+                accounts.saveAndFlush(candidate);
+                auditTrail.requested(candidate);
+            });
         } catch (DataIntegrityViolationException conflict) {
             // The unique store key belongs to a concurrent request. Never create twice remotely.
             return get(storeId, ownerId);
@@ -51,10 +57,19 @@ public class SubAccountServiceImpl implements SubAccountService {
                     || !remote.taxId().replaceAll("\\D", "").equals(taxId)) {
                 throw new IllegalStateException("Subaccount owner mismatch");
             }
-            transactions.executeWithoutResult(tx -> accounts.findByStoreId(storeId).orElse(candidate)
-                    .activate(remote.providerId()));
+            transactions.executeWithoutResult(tx -> {
+                var account = accounts.findByStoreId(storeId).orElse(candidate);
+                var before = auditTrail.snapshot(account);
+                account.activate(remote.providerId());
+                auditTrail.activated(before, account);
+            });
         } catch (RuntimeException uncertain) {
-            transactions.executeWithoutResult(tx -> accounts.findByStoreId(storeId).orElse(candidate).markUnknown());
+            transactions.executeWithoutResult(tx -> {
+                var account = accounts.findByStoreId(storeId).orElse(candidate);
+                var before = auditTrail.snapshot(account);
+                account.markUnknown();
+                auditTrail.creationUnknown(before, account);
+            });
         }
         return get(storeId, ownerId);
     }

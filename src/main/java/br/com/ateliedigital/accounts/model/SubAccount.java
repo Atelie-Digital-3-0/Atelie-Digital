@@ -47,6 +47,7 @@ public class SubAccount {
 
     public UUID id() { return id; }
     public UUID storeId() { return storeId; }
+    public UUID correlationId() { return correlationId; }
     public Status status() { return status; }
     public String providerExternalId() { return providerExternalId; }
     public void activate(String providerExternalId) {
