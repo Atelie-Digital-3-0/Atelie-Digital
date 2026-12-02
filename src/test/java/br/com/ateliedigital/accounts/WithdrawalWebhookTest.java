@@ -31,7 +31,8 @@ class WithdrawalWebhookTest {
         when(events.findByEventId("log_123")).thenAnswer(call -> Optional.ofNullable(stored.get()));
         when(events.saveAndFlush(any())).thenAnswer(call -> { stored.set(call.getArgument(0)); return stored.get(); });
         var service = new WithdrawalWebhookIngestionImpl(withdrawals, events, tx, new ObjectMapper(),
-                "0123456789abcdef0123456789abcdef", "signature-key", false);
+                "0123456789abcdef0123456789abcdef", "signature-key", false,
+                mock(br.com.ateliedigital.accounts.audit.WithdrawalAuditTrail.class));
         byte[] body = """
                 {"id":"log_123","event":"transfer.completed","apiVersion":2,"devMode":false,
                  "data":{"transfer":{"id":"tran_123","externalId":"wd-123","amount":7000,

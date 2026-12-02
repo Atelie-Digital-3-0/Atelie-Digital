@@ -34,6 +34,7 @@ class WithdrawalConcurrencyJpaTest extends PostgresIntegrationTest {
     @Autowired SubAccountRepository subAccounts;
     @Autowired WithdrawalRepository withdrawals;
     @Autowired PlatformTransactionManager manager;
+    @Autowired br.com.ateliedigital.accounts.audit.WithdrawalAuditTrail auditTrail;
 
     @Test void concurrentRequestsForOneSubaccountProduceOneProviderPost() throws Exception {
         UUID storeId = UUID.randomUUID(), ownerId = UUID.randomUUID();
@@ -63,7 +64,7 @@ class WithdrawalConcurrencyJpaTest extends PostgresIntegrationTest {
                     request.externalId(), request.amount(), 80, request.amount() - 80, "COMPLETE", true);
         });
         var service = new WithdrawalServiceImpl(ownership, owners, subAccounts, withdrawals, remoteAccounts,
-                gateway, new TransactionTemplate(manager), Clock.systemUTC());
+                gateway, new TransactionTemplate(manager), Clock.systemUTC(), auditTrail);
         try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
             var first = pool.submit(() -> service.request(storeId, ownerId, "first", 700));
             assertTrue(providerEntered.await(10, TimeUnit.SECONDS));
