@@ -1,5 +1,7 @@
 package br.com.ateliedigital.accounts.service;
 
+import br.com.ateliedigital.accounts.audit.SubAccountAuditTrail;
+import br.com.ateliedigital.accounts.audit.WithdrawalAuditTrail;
 import br.com.ateliedigital.accounts.integration.abacatepay.AbacatePaySubAccountGateway;
 import br.com.ateliedigital.accounts.integration.abacatepay.SubAccountGateway;
 import br.com.ateliedigital.accounts.integration.abacatepay.AbacatePayWithdrawalGateway;
@@ -33,9 +35,9 @@ public class SubAccountConfiguration {
     }
     @Bean SubAccountService subAccountService(StoreOwnership ownership, AccountRepository owners,
                                               SubAccountRepository accounts, SubAccountGateway gateway,
-                                              PlatformTransactionManager manager) {
+                                              PlatformTransactionManager manager, SubAccountAuditTrail auditTrail) {
         return new SubAccountServiceImpl(ownership, owners, accounts, gateway,
-                new TransactionTemplate(manager), Clock.systemUTC());
+                new TransactionTemplate(manager), Clock.systemUTC(), auditTrail);
     }
     @Bean WithdrawalGateway withdrawalGateway(@Value("${atelie.integrations.abacatepay.base-url}") String baseUrl,
                                               @Value("${atelie.integrations.abacatepay.token}") String token,
@@ -48,16 +50,17 @@ public class SubAccountConfiguration {
     @Bean WithdrawalService withdrawalService(StoreOwnership ownership, AccountRepository owners,
                                               SubAccountRepository accounts, WithdrawalRepository withdrawals,
                                               SubAccountGateway subAccountGateway, WithdrawalGateway withdrawalGateway,
-                                              PlatformTransactionManager manager) {
+                                              PlatformTransactionManager manager, WithdrawalAuditTrail auditTrail) {
         return new WithdrawalServiceImpl(ownership, owners, accounts, withdrawals, subAccountGateway,
-                withdrawalGateway, new TransactionTemplate(manager), Clock.systemUTC());
+                withdrawalGateway, new TransactionTemplate(manager), Clock.systemUTC(), auditTrail);
     }
     @Bean SubAccountReconciliationService subAccountReconciliationService(StoreOwnership ownership,
             AccountRepository owners, SubAccountRepository accounts, SubAccountGateway gateway,
             PlatformTransactionManager manager,
-            @Value("${atelie.integrations.abacatepay.development:false}") boolean development) {
+            @Value("${atelie.integrations.abacatepay.development:false}") boolean development,
+            SubAccountAuditTrail auditTrail) {
         return new SubAccountReconciliationServiceImpl(ownership, owners, accounts, gateway,
-                new TransactionTemplate(manager), development);
+                new TransactionTemplate(manager), development, auditTrail);
     }
     @Bean JobDetail subAccountReconciliationJobDetail(SubAccountReconciliationService reconciliation) {
         var detail = JobBuilder.newJob(SubAccountReconciliationJob.class)
@@ -76,9 +79,10 @@ public class SubAccountConfiguration {
             tools.jackson.databind.ObjectMapper mapper,
             @Value("${atelie.integrations.abacatepay.webhook-secret}") String secret,
             @Value("${atelie.integrations.abacatepay.webhook-signing-key}") String signingKey,
-            @Value("${atelie.integrations.abacatepay.development:false}") boolean development) {
+            @Value("${atelie.integrations.abacatepay.development:false}") boolean development,
+            WithdrawalAuditTrail auditTrail) {
         return new WithdrawalWebhookIngestionImpl(withdrawals, events, new TransactionTemplate(manager),
-                mapper, secret, signingKey, development);
+                mapper, secret, signingKey, development, auditTrail);
     }
     @Bean JobDetail withdrawalEventReconciliationJobDetail(WithdrawalWebhookIngestion ingestion) {
         var detail = JobBuilder.newJob(WithdrawalEventReconciliationJob.class)

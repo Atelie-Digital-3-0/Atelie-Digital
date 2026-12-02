@@ -1,6 +1,8 @@
 package br.com.ateliedigital.orders;
 
 import br.com.ateliedigital.accounts.service.StorePaymentAccounts;
+import br.com.ateliedigital.orders.audit.OrderAuditTrail;
+import br.com.ateliedigital.orders.audit.PaymentAuditTrail;
 import br.com.ateliedigital.orders.dtos.CheckoutRequest;
 import br.com.ateliedigital.orders.entities.ShippingQuote;
 import br.com.ateliedigital.product.testsupport.TestProductsAdapter;
@@ -34,6 +36,8 @@ class CheckoutDraftServiceJpaTest extends PostgresIntegrationTest {
     @Autowired EntityManager em;
     @Autowired PlatformTransactionManager manager;
     @Autowired JdbcTemplate jdbc;
+    @Autowired OrderAuditTrail orderAudit;
+    @Autowired PaymentAuditTrail paymentAudit;
 
     @Test void twoStoresCreateOneCheckoutOnePaymentAndReplayDoesNotReserveAgain() {
         var now = Instant.parse("2026-11-27T12:00:00Z");
@@ -61,7 +65,7 @@ class CheckoutDraftServiceJpaTest extends PostgresIntegrationTest {
                     request.compositionHash(), selection.quoteId());
         }
         var service = new CheckoutDraftServiceImpl(checkouts, quotes, catalog, accounts, stock, em,
-                new TransactionTemplate(manager), clock, 80);
+                new TransactionTemplate(manager), clock, 80, orderAudit, paymentAudit);
         var first = service.create(customer, "same-key", request);
         var replay = service.create(customer, "same-key", request);
         assertTrue(first.created());
@@ -107,7 +111,7 @@ class CheckoutDraftServiceJpaTest extends PostgresIntegrationTest {
             return "sacc_" + store;
         });
         var service = new CheckoutDraftServiceImpl(checkouts, quotes, catalog, accounts, stock, em,
-                new TransactionTemplate(manager), Clock.fixed(now, ZoneOffset.UTC), 80);
+                new TransactionTemplate(manager), Clock.fixed(now, ZoneOffset.UTC), 80, orderAudit, paymentAudit);
         try (var pool = Executors.newFixedThreadPool(2)) {
             var a = pool.submit(() -> service.create(customer, "concurrent-key", request));
             var b = pool.submit(() -> service.create(customer, "concurrent-key", request));

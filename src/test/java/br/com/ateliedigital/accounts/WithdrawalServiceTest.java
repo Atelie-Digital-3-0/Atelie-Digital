@@ -29,7 +29,8 @@ class WithdrawalServiceTest {
     private final WithdrawalGateway gateway = mock(WithdrawalGateway.class);
     private final TransactionTemplate transactions = mock(TransactionTemplate.class);
     private final WithdrawalServiceImpl service = new WithdrawalServiceImpl(ownership, owners, accounts, withdrawals,
-            subaccounts, gateway, transactions, Clock.fixed(Instant.parse("2026-11-27T12:00:00Z"), ZoneOffset.UTC));
+            subaccounts, gateway, transactions, Clock.fixed(Instant.parse("2026-11-27T12:00:00Z"), ZoneOffset.UTC),
+            mock(br.com.ateliedigital.accounts.audit.WithdrawalAuditTrail.class));
     private final java.util.Map<String, Withdrawal> saved = new java.util.concurrent.ConcurrentHashMap<>();
 
     WithdrawalServiceTest() {

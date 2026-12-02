@@ -1,5 +1,8 @@
 package br.com.ateliedigital.store.dto.requests;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.util.UUID;
@@ -29,6 +32,8 @@ public class StoreRequests {
             String description,
 
             @NotNull(message = "O ID da categoria é obrigatório")
+            @JsonProperty("category_id")
+            @JsonAlias("categoryId")
             UUID categoryId,
 
             @Valid
@@ -36,6 +41,10 @@ public class StoreRequests {
             StoreAddressRequests.AddressRequest address
     ) {}
 
+    @Schema(
+            description = "Atualização parcial: envie somente os campos que deseja alterar; campos omitidos permanecem iguais.",
+            example = "{\"phone\":\"+55 966598-7610\",\"email\":\"contato@atelie.com.br\"}"
+    )
     public record UpdateStoreRequest(
             @Size(max = 500, message = "A descrição deve ter no máximo 500 caracteres")
             String description,
@@ -44,6 +53,7 @@ public class StoreRequests {
                     regexp = "^(?:\\+55\\s?)?\\(?[1-9][0-9]\\)?\\s?9?[0-9]{4}-?[0-9]{4}$",
                     message = "Formato de telefone inválido"
             )
+            @Schema(example = "+55 966598-7610")
             String phone,
 
             @Email(message = "Formato de e-mail inválido")
@@ -52,6 +62,7 @@ public class StoreRequests {
                     regexp = ".*\\S.*",
                     message = "O e-mail não pode estar em branco"
             )
+            @Schema(example = "contato@atelie.com.br")
             String email,
 
             @Valid

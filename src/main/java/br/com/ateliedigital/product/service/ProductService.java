@@ -4,6 +4,7 @@ import br.com.ateliedigital.exceptions.ResourceNotFoundException;
 import br.com.ateliedigital.exceptions.RuleConflit;
 import br.com.ateliedigital.exceptions.VioletedRule;
 import br.com.ateliedigital.outbox.OutboxManagement;
+import br.com.ateliedigital.product.audit.ProductAuditTrail;
 import br.com.ateliedigital.product.dto.requests.ProductRequests;
 import br.com.ateliedigital.product.dto.responses.ProductResponses;
 import br.com.ateliedigital.product.favorite.repository.FavoriteRepository;
@@ -58,6 +59,8 @@ public class ProductService {
     private final StorageService storageService;
     private final FavoriteRepository favoriteRepository;
 
+    private final ProductAuditTrail auditTrail;
+
     public ProductService(
             ProductRepository productRepository,
             ProductVariationRepository variationRepository,
@@ -67,7 +70,8 @@ public class ProductService {
             ProductVariationMapper variationMapper,
             ProductImageMapper imageMapper,
             OutboxManagement outboxManagement,
-            StorageService storageService
+            StorageService storageService,
+            ProductAuditTrail auditTrail
     ) {
         this(
                 productRepository,
@@ -79,7 +83,8 @@ public class ProductService {
                 imageMapper,
                 outboxManagement,
                 storageService,
-                null
+                null,
+                auditTrail
         );
     }
 
@@ -94,7 +99,8 @@ public class ProductService {
             ProductImageMapper imageMapper,
             OutboxManagement outboxManagement,
             StorageService storageService,
-            FavoriteRepository favoriteRepository
+            FavoriteRepository favoriteRepository,
+            ProductAuditTrail auditTrail
     ) {
         this.productRepository = productRepository;
         this.variationRepository = variationRepository;
@@ -106,6 +112,7 @@ public class ProductService {
         this.outboxManagement = outboxManagement;
         this.storageService = storageService;
         this.favoriteRepository = favoriteRepository;
+        this.auditTrail = auditTrail;
     }
 
     /**
@@ -362,9 +369,12 @@ public class ProductService {
             );
         }
 
+        Map<String, String> before = auditTrail.snapshot(variation);
+
         variationMapper.updateEntity(request, variation);
 
         variationRepository.save(variation);
+        auditTrail.variationUpdated(before, variation);
 
         replaceImagesIfProvided(
                 artisanId,
@@ -457,6 +467,7 @@ public class ProductService {
         product.setDeleted(true);
 
         productRepository.save(product);
+        auditTrail.productDeleted(product);
     }
 
     /**
