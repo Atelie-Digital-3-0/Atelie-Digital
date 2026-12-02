@@ -1,5 +1,6 @@
 package br.com.ateliedigital.accounts.security;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import br.com.ateliedigital.accounts.repository.AccountRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,7 +41,7 @@ class AccountCompletionInterceptorTest {
     @BeforeEach
     void setUp() {
         repository = mock(AccountRepository.class);
-        interceptor = new AccountCompletionInterceptor(repository, PROPERTIES);
+        interceptor = new AccountCompletionInterceptor(repository, PROPERTIES, new SimpleMeterRegistry());
     }
 
     @AfterEach
@@ -132,7 +133,8 @@ class AccountCompletionInterceptorTest {
 
     @Test
     void zeroMaxSizeDisablesCache() {
-        interceptor = new AccountCompletionInterceptor(repository, new AccountCompletionProperties(Duration.ofMinutes(5), 0));
+        interceptor = new AccountCompletionInterceptor(repository, new AccountCompletionProperties(Duration.ofMinutes(5), 0),
+                new SimpleMeterRegistry());
         authenticate("ROLE_CLIENT");
         when(repository.existsByKeycloakId(keycloakId)).thenReturn(true);
 

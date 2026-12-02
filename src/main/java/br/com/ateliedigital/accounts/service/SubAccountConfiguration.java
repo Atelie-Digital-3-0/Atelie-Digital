@@ -26,9 +26,11 @@ import org.quartz.*;
 public class SubAccountConfiguration {
     @Bean SubAccountGateway subAccountGateway(@Value("${atelie.integrations.abacatepay.base-url}") String baseUrl,
                                               @Value("${atelie.integrations.abacatepay.token}") String token,
-                                              @Value("${atelie.integrations.abacatepay.development:false}") boolean development) {
+                                              @Value("${atelie.integrations.abacatepay.development:false}") boolean development,
+                                              RestClient.Builder restClientBuilder) {
         if (baseUrl.isBlank() || token.isBlank()) throw new IllegalStateException("AbacatePay subaccount credentials required");
-        return new AbacatePaySubAccountGateway(RestClient.builder().baseUrl(baseUrl)
+        // Builder do Spring Boot: spans/metricas de cliente HTTP, propagacao W3C e timeouts de spring.http.clients.
+        return new AbacatePaySubAccountGateway(restClientBuilder.clone().baseUrl(baseUrl)
                 .defaultHeader("Authorization", "Bearer " + token).build(), development);
     }
     @Bean SubAccountService subAccountService(StoreOwnership ownership, AccountRepository owners,
@@ -39,9 +41,10 @@ public class SubAccountConfiguration {
     }
     @Bean WithdrawalGateway withdrawalGateway(@Value("${atelie.integrations.abacatepay.base-url}") String baseUrl,
                                               @Value("${atelie.integrations.abacatepay.token}") String token,
-                                              @Value("${atelie.integrations.abacatepay.development:false}") boolean development) {
+                                              @Value("${atelie.integrations.abacatepay.development:false}") boolean development,
+                                              RestClient.Builder restClientBuilder) {
         if (baseUrl.isBlank() || token.isBlank()) throw new IllegalStateException("AbacatePay withdrawal credentials required");
-        return new AbacatePayWithdrawalGateway(RestClient.builder().baseUrl(baseUrl)
+        return new AbacatePayWithdrawalGateway(restClientBuilder.clone().baseUrl(baseUrl)
                 .defaultHeader("Authorization", "Bearer " + token).build(), development);
     }
     @Bean WithdrawalService withdrawalService(StoreOwnership ownership, AccountRepository owners,

@@ -25,6 +25,7 @@ public interface ProductMapper {
             ProductRequests.CreateProductRequest request
     );
     @Mapping(target = "storeId", source = "storeId")
+    @Mapping(target = "isFavorite", ignore = true)
     @Mapping(target = "variations", ignore = true)
     ProductResponses.ProductResponse toResponse(
             ProductModel product

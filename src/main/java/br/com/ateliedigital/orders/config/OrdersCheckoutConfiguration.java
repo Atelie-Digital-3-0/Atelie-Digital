@@ -42,9 +42,11 @@ public class OrdersCheckoutConfiguration {
     @Bean
     PaymentGateway ordersPaymentGateway(@Value("${atelie.integrations.abacatepay.base-url}") String baseUrl,
                                         @Value("${atelie.integrations.abacatepay.token}") String token,
-                                        @Value("${atelie.integrations.abacatepay.development:false}") boolean development) {
+                                        @Value("${atelie.integrations.abacatepay.development:false}") boolean development,
+                                        RestClient.Builder restClientBuilder) {
         if (baseUrl.isBlank() || token.isBlank()) throw new IllegalStateException("AbacatePay configuration required");
-        return new AbacatePayPaymentGateway(RestClient.builder().baseUrl(baseUrl)
+        // Builder do Spring Boot: spans/metricas de cliente HTTP, propagacao W3C e timeouts de spring.http.clients.
+        return new AbacatePayPaymentGateway(restClientBuilder.clone().baseUrl(baseUrl)
                 .defaultHeader("Authorization", "Bearer " + token).build(), development);
     }
 
@@ -80,11 +82,12 @@ public class OrdersCheckoutConfiguration {
     ShippingGateway ordersShippingGateway(@Value("${atelie.orders.melhorenvio.base-url}") String baseUrl,
                                           @Value("${atelie.orders.melhorenvio.token}") String token,
                                           @Value("${atelie.orders.melhorenvio.user-agent}") String userAgent,
-                                          tools.jackson.databind.ObjectMapper mapper) {
+                                          tools.jackson.databind.ObjectMapper mapper,
+                                          RestClient.Builder restClientBuilder) {
         if (baseUrl.isBlank() || token.isBlank() || userAgent.isBlank()) {
             throw new IllegalStateException("Melhor Envio configuration required");
         }
-        return new MelhorEnvioShippingGateway(RestClient.builder().baseUrl(baseUrl)
+        return new MelhorEnvioShippingGateway(restClientBuilder.clone().baseUrl(baseUrl)
                 .defaultHeader("Authorization", "Bearer " + token)
                 .defaultHeader("User-Agent", userAgent).build(), mapper);
     }

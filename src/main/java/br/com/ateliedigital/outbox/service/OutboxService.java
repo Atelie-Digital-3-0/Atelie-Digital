@@ -32,8 +32,9 @@ public class OutboxService {
         event.setLastError(null);
     }
 
+    /** Registra a falha e devolve o novo status: {@code PENDING} (nova tentativa) ou {@code DEAD}. */
     @Transactional
-    public void markFailed(UUID eventId, String error, boolean retryUntilDelivered) {
+    public OutboxStatus markFailed(UUID eventId, String error, boolean retryUntilDelivered) {
         OutboxEvent event = findEvent(eventId);
 
         event.setLockedUntil(null);
@@ -41,13 +42,14 @@ public class OutboxService {
 
         if (!retryUntilDelivered && event.getAttempts() >= event.getMaxAttempts()) {
             event.setStatus(OutboxStatus.DEAD);
-            return;
+            return OutboxStatus.DEAD;
         }
 
         event.setStatus(OutboxStatus.PENDING);
         event.setNextAttemptAt(
                 Instant.now().plusSeconds(calculateBackoff(event.getAttempts()))
         );
+        return OutboxStatus.PENDING;
     }
 
     private OutboxEvent findEvent(UUID eventId) {

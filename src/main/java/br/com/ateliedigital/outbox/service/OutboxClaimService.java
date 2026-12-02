@@ -50,7 +50,8 @@ public class OutboxClaimService {
                 event.getEventType(),
                 event.getPayload(),
                 event.getAttempts(),
-                event.getMaxAttempts()
+                event.getMaxAttempts(),
+                event.getTraceContext()
         );
     }
 }
