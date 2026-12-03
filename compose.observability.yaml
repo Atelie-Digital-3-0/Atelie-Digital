@@ -14,6 +14,7 @@ networks:
 
 services:
   postgres:
+    command: [ "postgres", "-c", "shared_preload_libraries=pg_stat_statements" ]
     networks: [default, atelie-observability]
 
   # Usuario somente leitura do postgres_exporter (obs_monitor). Roda a cada `up` (idempotente); a senha deve ser a
