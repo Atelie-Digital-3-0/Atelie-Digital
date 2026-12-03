@@ -30,7 +30,8 @@ class SubAccountServiceTest {
     private final SubAccountGateway gateway = mock(SubAccountGateway.class);
     private final TransactionTemplate transactions = mock(TransactionTemplate.class);
     private final SubAccountServiceImpl service = new SubAccountServiceImpl(ownership, owners, accounts,
-            gateway, transactions, Clock.fixed(Instant.parse("2026-11-27T12:00:00Z"), ZoneOffset.UTC));
+            gateway, transactions, Clock.fixed(Instant.parse("2026-11-27T12:00:00Z"), ZoneOffset.UTC),
+            mock(br.com.ateliedigital.accounts.audit.SubAccountAuditTrail.class));
 
     SubAccountServiceTest() {
         when(transactions.execute(any())).thenAnswer(invocation ->

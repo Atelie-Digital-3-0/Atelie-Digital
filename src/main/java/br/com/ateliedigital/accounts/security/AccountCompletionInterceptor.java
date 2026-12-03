@@ -58,7 +58,9 @@ public class AccountCompletionInterceptor implements HandlerInterceptor {
             new Route("POST", "/api/accounts"),
             new Route("GET", "/api/home/**"),
             new Route("GET", "/api/products/**"),
-            new Route("GET", "/api/stores/**")
+            new Route("GET", "/api/stores/**"),
+            new Route("GET", "/api/reviews/**"),
+            new Route("POST", "/api/products/me/favorites")
     );
 
     private final AccountRepository accountRepository;

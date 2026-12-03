@@ -1,5 +1,6 @@
 package br.com.ateliedigital.accounts.service;
 
+import br.com.ateliedigital.accounts.audit.SubAccountAuditTrail;
 import br.com.ateliedigital.accounts.integration.abacatepay.SubAccountGateway;
 import br.com.ateliedigital.accounts.model.SubAccount;
 import br.com.ateliedigital.accounts.repository.AccountRepository;
@@ -15,15 +16,18 @@ public class SubAccountReconciliationServiceImpl implements SubAccountReconcilia
     private final SubAccountGateway gateway;
     private final TransactionTemplate transactions;
     private final boolean development;
+    private final SubAccountAuditTrail auditTrail;
     public SubAccountReconciliationServiceImpl(StoreOwnership ownership, AccountRepository owners,
                                                SubAccountRepository accounts, SubAccountGateway gateway,
-                                               TransactionTemplate transactions, boolean development) {
+                                               TransactionTemplate transactions, boolean development,
+                                               SubAccountAuditTrail auditTrail) {
         this.ownership = ownership;
         this.owners = owners;
         this.accounts = accounts;
         this.gateway = gateway;
         this.transactions = transactions;
         this.development = development;
+        this.auditTrail = auditTrail;
     }
     @Override public int reconcile(int limit) {
         if (limit < 1 || limit > 50) throw new IllegalArgumentException("Invalid reconciliation batch size");
@@ -39,7 +43,11 @@ public class SubAccountReconciliationServiceImpl implements SubAccountReconcilia
                 transactions.executeWithoutResult(tx -> {
                     var locked = accounts.lockByStoreId(local.storeId()).orElseThrow();
                     if (locked.status() == SubAccount.Status.UNKNOWN && locked.providerExternalId() == null
-                            && java.util.Objects.equals(locked.id(), local.id())) locked.activate(remote.providerId());
+                            && java.util.Objects.equals(locked.id(), local.id())) {
+                        var before = auditTrail.snapshot(locked);
+                        locked.activate(remote.providerId());
+                        auditTrail.recovered(before, locked);
+                    }
                 });
                 recovered++;
             } catch (RuntimeException invalidOrUnavailable) {

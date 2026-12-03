@@ -34,7 +34,8 @@ class SubAccountReconciliationTest {
         var tx = mock(TransactionTemplate.class);
         doAnswer(call -> { ((java.util.function.Consumer<TransactionStatus>) call.getArgument(0))
                 .accept(mock(TransactionStatus.class)); return null; }).when(tx).executeWithoutResult(any());
-        var service = new SubAccountReconciliationServiceImpl(ownership, owners, accounts, gateway, tx, true);
+        var service = new SubAccountReconciliationServiceImpl(ownership, owners, accounts, gateway, tx, true,
+                mock(br.com.ateliedigital.accounts.audit.SubAccountAuditTrail.class));
         assertEquals(1, service.reconcile(10));
         assertEquals(SubAccount.Status.ACTIVE, account.status());
         assertEquals("sacc_123", account.providerExternalId());
@@ -54,7 +55,8 @@ class SubAccountReconciliationTest {
         when(gateway.findByExternalId(store.toString())).thenReturn(Optional.of(new SubAccountGateway.SubAccount(
                 "sacc_123", "11144477735", store.toString(), 0, 0, false)));
         var service = new SubAccountReconciliationServiceImpl(ownership, owners, accounts, gateway,
-                mock(TransactionTemplate.class), true);
+                mock(TransactionTemplate.class), true,
+                mock(br.com.ateliedigital.accounts.audit.SubAccountAuditTrail.class));
         assertEquals(0, service.reconcile(10));
         assertEquals(SubAccount.Status.UNKNOWN, account.status());
         verify(accounts, never()).lockByStoreId(any());

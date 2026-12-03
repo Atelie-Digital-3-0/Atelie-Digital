@@ -64,7 +64,8 @@ public class SecurityConfiguration {
                         .requestMatchers("/", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         // Vitrine publica apenas para leitura: cadastrar/alterar lojas e produtos exige token
                         // (o dono da loja e identificado pelo JWT e recebe o papel ARTISAN no cadastro da loja).
-                        .requestMatchers(HttpMethod.GET, "/api/home/**", "/api/products/**", "/api/stores/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/home/**", "/api/products/**", "/api/stores/**", "/api/reviews/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/products/me/favorites").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/accounts").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/orders/webhooks/abacatepay").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/accounts/webhooks/abacatepay/withdrawals").permitAll()

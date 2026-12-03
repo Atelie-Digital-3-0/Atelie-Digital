@@ -4,8 +4,10 @@ import br.com.ateliedigital.exceptions.ResourceNotFoundException;
 import br.com.ateliedigital.exceptions.RuleConflit;
 import br.com.ateliedigital.exceptions.VioletedRule;
 import br.com.ateliedigital.outbox.OutboxManagement;
+import br.com.ateliedigital.product.audit.ProductAuditTrail;
 import br.com.ateliedigital.product.dto.requests.ProductRequests;
 import br.com.ateliedigital.product.dto.responses.ProductResponses;
+import br.com.ateliedigital.product.favorite.repository.FavoriteRepository;
 import br.com.ateliedigital.product.mapper.ProductImageMapper;
 import br.com.ateliedigital.product.mapper.ProductMapper;
 import br.com.ateliedigital.product.mapper.ProductVariationMapper;
@@ -17,6 +19,7 @@ import br.com.ateliedigital.product.repository.ProductRepository;
 import br.com.ateliedigital.product.repository.ProductVariationRepository;
 import br.com.ateliedigital.storage.event.StorageObjectDeletionHandler;
 import br.com.ateliedigital.storage.event.StorageObjectDeletionPayload;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -29,9 +32,11 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -52,6 +57,9 @@ public class ProductService {
     private final OutboxManagement outboxManagement;
 
     private final StorageService storageService;
+    private final FavoriteRepository favoriteRepository;
+
+    private final ProductAuditTrail auditTrail;
 
     public ProductService(
             ProductRepository productRepository,
@@ -62,7 +70,37 @@ public class ProductService {
             ProductVariationMapper variationMapper,
             ProductImageMapper imageMapper,
             OutboxManagement outboxManagement,
-            StorageService storageService
+            StorageService storageService,
+            ProductAuditTrail auditTrail
+    ) {
+        this(
+                productRepository,
+                variationRepository,
+                imageRepository,
+                storeManagement,
+                productMapper,
+                variationMapper,
+                imageMapper,
+                outboxManagement,
+                storageService,
+                null,
+                auditTrail
+        );
+    }
+
+    @Autowired
+    public ProductService(
+            ProductRepository productRepository,
+            ProductVariationRepository variationRepository,
+            ProductImageRepository imageRepository,
+            StoreManagement storeManagement,
+            ProductMapper productMapper,
+            ProductVariationMapper variationMapper,
+            ProductImageMapper imageMapper,
+            OutboxManagement outboxManagement,
+            StorageService storageService,
+            FavoriteRepository favoriteRepository,
+            ProductAuditTrail auditTrail
     ) {
         this.productRepository = productRepository;
         this.variationRepository = variationRepository;
@@ -73,6 +111,8 @@ public class ProductService {
         this.imageMapper = imageMapper;
         this.outboxManagement = outboxManagement;
         this.storageService = storageService;
+        this.favoriteRepository = favoriteRepository;
+        this.auditTrail = auditTrail;
     }
 
     /**
@@ -211,9 +251,23 @@ public class ProductService {
     public ProductResponses.ProductResponse getProductById(
             UUID productId
     ) {
-        ProductModel product = findActiveProduct(productId);
+        return getProductById(productId, null);
+    }
 
-        return toResponse(product);
+    /**
+     * Retrieves an active product, computing {@code is_favorite} when an authenticated account is provided.
+     */
+    @Transactional(readOnly = true)
+    public ProductResponses.ProductResponse getProductById(
+            UUID productId,
+            UUID accountId
+    ) {
+        ProductModel product = findActiveProduct(productId);
+        Boolean isFavorite = (accountId != null && favoriteRepository != null)
+                ? favoriteRepository.existsByUserIdAndProductId(accountId, productId)
+                : null;
+
+        return toResponse(product, isFavorite);
     }
 
     /**
@@ -315,9 +369,12 @@ public class ProductService {
             );
         }
 
+        Map<String, String> before = auditTrail.snapshot(variation);
+
         variationMapper.updateEntity(request, variation);
 
         variationRepository.save(variation);
+        auditTrail.variationUpdated(before, variation);
 
         replaceImagesIfProvided(
                 artisanId,
@@ -410,6 +467,7 @@ public class ProductService {
         product.setDeleted(true);
 
         productRepository.save(product);
+        auditTrail.productDeleted(product);
     }
 
     /**
@@ -703,6 +761,13 @@ public class ProductService {
     private ProductResponses.ProductResponse toResponse(
             ProductModel product
     ) {
+        return toResponse(product, null);
+    }
+
+    private ProductResponses.ProductResponse toResponse(
+            ProductModel product,
+            Boolean isFavorite
+    ) {
         ProductResponses.ProductResponse response =
                 productMapper.toResponse(product);
 
@@ -747,6 +812,7 @@ public class ProductService {
                 response.storeId(),
                 response.name(),
                 response.description(),
+                isFavorite,
                 variations,
                 response.createdAt(),
                 response.updatedAt()
@@ -854,7 +920,7 @@ public class ProductService {
     }
 
     /**
-     * Backward-compatible search: lists active products from a store.
+     * Backward-compatible search: lists active products matching filters.
      */
     @Transactional(readOnly = true)
     public Page<ProductResponses.ProductResponse> searchProducts(
@@ -862,6 +928,20 @@ public class ProductService {
             UUID categoryId,
             BigDecimal maxPrice,
             Pageable pageable
+    ) {
+        return searchProducts(q, categoryId, maxPrice, pageable, null);
+    }
+
+    /**
+     * Searches active products, computing {@code is_favorite} in a single batch query when authenticated.
+     */
+    @Transactional(readOnly = true)
+    public Page<ProductResponses.ProductResponse> searchProducts(
+            String q,
+            UUID categoryId,
+            BigDecimal maxPrice,
+            Pageable pageable,
+            UUID accountId
     ) {
         if (maxPrice != null && maxPrice.signum() < 0) {
             throw new VioletedRule("The maximum price cannot be negative");
@@ -872,8 +952,62 @@ public class ProductService {
             namePattern = "%" + q.trim().toLowerCase(Locale.ROOT) + "%";
         }
 
-        return productRepository.search(namePattern, categoryId, maxPrice, pageable)
-                .map(this::toResponse);
+        Page<ProductModel> page = productRepository.search(namePattern, categoryId, maxPrice, pageable);
+        Set<UUID> favoritedIds = resolveFavoritedProductIds(accountId, page.getContent());
+
+        return page.map(product -> toResponse(
+                product,
+                accountId != null ? favoritedIds.contains(product.getId()) : null
+        ));
+    }
+
+    /**
+     * Retrieves active products by IDs (used by {@code POST /api/products/me/favorites}),
+     * populating {@code is_favorite} when an authenticated account is provided.
+     */
+    @Transactional(readOnly = true)
+    public ProductResponses.ProductListResponse getProductsByIds(
+            List<UUID> productIds,
+            UUID accountId
+    ) {
+        if (productIds == null || productIds.isEmpty()) {
+            return new ProductResponses.ProductListResponse(List.of());
+        }
+
+        List<ProductModel> found = productRepository.findActiveByIdIn(productIds);
+        Map<UUID, Boolean> storeActiveCache = new HashMap<>();
+        List<ProductModel> activeProducts = found.stream()
+                .filter(product -> storeActiveCache.computeIfAbsent(product.getStoreId(), this::isStoreActive))
+                .toList();
+
+        Set<UUID> favoritedIds = resolveFavoritedProductIds(accountId, activeProducts);
+        List<ProductResponses.ProductResponse> responses = activeProducts.stream()
+                .map(product -> toResponse(
+                        product,
+                        accountId != null ? favoritedIds.contains(product.getId()) : null
+                ))
+                .toList();
+
+        return new ProductResponses.ProductListResponse(responses);
+    }
+
+    private Set<UUID> resolveFavoritedProductIds(UUID accountId, List<ProductModel> products) {
+        if (accountId == null || favoriteRepository == null || products.isEmpty()) {
+            return Set.of();
+        }
+        List<UUID> ids = products.stream()
+                .map(ProductModel::getId)
+                .toList();
+        return favoriteRepository.findFavoritedProductIds(accountId, ids);
+    }
+
+    private boolean isStoreActive(UUID storeId) {
+        try {
+            storeManagement.validateActiveStore(storeId);
+            return true;
+        } catch (ResourceNotFoundException exception) {
+            return false;
+        }
     }
 
     /**

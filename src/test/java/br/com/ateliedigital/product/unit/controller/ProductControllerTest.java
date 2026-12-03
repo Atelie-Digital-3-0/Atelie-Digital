@@ -377,6 +377,7 @@ class ProductControllerTest {
         org.springframework.http.ResponseEntity<
                 org.springframework.data.domain.Page<ProductResponses.ProductResponse>
                 > result = new ProductController(productService).search(
+                        null,
                         "vaso",
                         categoryId,
                         new BigDecimal("80.00"),

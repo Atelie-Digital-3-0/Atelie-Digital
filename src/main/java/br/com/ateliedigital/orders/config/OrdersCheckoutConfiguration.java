@@ -2,6 +2,8 @@ package br.com.ateliedigital.orders.config;
 
 import br.com.ateliedigital.accounts.service.CustomerAddressAccess;
 import br.com.ateliedigital.accounts.service.StorePaymentAccounts;
+import br.com.ateliedigital.orders.audit.OrderAuditTrail;
+import br.com.ateliedigital.orders.audit.PaymentAuditTrail;
 import br.com.ateliedigital.orders.integrations.PaymentGateway;
 import br.com.ateliedigital.orders.integrations.ShippingGateway;
 import br.com.ateliedigital.orders.integrations.abacatepay.AbacatePayPaymentGateway;
@@ -53,18 +55,20 @@ public class OrdersCheckoutConfiguration {
                                               CheckoutCatalogService catalog, StorePaymentAccounts accounts,
                                               StockReservations stock, EntityManager em,
                                               PlatformTransactionManager manager,
-                                              @Value("${atelie.orders.expected-pix-fee-cents}") long expectedPixFee) {
+                                              @Value("${atelie.orders.expected-pix-fee-cents}") long expectedPixFee,
+                                              OrderAuditTrail orderAudit, PaymentAuditTrail paymentAudit) {
         return new CheckoutDraftServiceImpl(checkouts, quotes, catalog, accounts, stock, em,
-                new TransactionTemplate(manager), Clock.systemUTC(), expectedPixFee);
+                new TransactionTemplate(manager), Clock.systemUTC(), expectedPixFee, orderAudit, paymentAudit);
     }
 
     @Bean
     CheckoutPixService checkoutPixService(CheckoutRepository checkouts, PaymentRepository payments,
                                           EntityManager em, PaymentGateway gateway, StockReservations stock,
                                           PlatformTransactionManager manager,
-                                          PaymentExpirationPublisher expirationPublisher) {
+                                          PaymentExpirationPublisher expirationPublisher,
+                                          OrderAuditTrail orderAudit, PaymentAuditTrail paymentAudit) {
         return new CheckoutPixServiceImpl(checkouts, payments, em, gateway, stock,
-                new TransactionTemplate(manager), Clock.systemUTC(), expirationPublisher);
+                new TransactionTemplate(manager), Clock.systemUTC(), expirationPublisher, orderAudit, paymentAudit);
     }
 
     @Bean
@@ -98,9 +102,10 @@ public class OrdersCheckoutConfiguration {
     @Bean
     PaymentSettlementService paymentSettlementService(CheckoutRepository checkouts, PaymentRepository payments,
                                                       EntityManager em, PaymentGateway gateway,
-                                                      StockReservations stock, PlatformTransactionManager manager) {
+                                                      StockReservations stock, PlatformTransactionManager manager,
+                                                      OrderAuditTrail orderAudit, PaymentAuditTrail paymentAudit) {
         return new PaymentSettlementServiceImpl(checkouts, payments, em, gateway, stock,
-                new TransactionTemplate(manager), Clock.systemUTC());
+                new TransactionTemplate(manager), Clock.systemUTC(), orderAudit, paymentAudit);
     }
 
     @Bean

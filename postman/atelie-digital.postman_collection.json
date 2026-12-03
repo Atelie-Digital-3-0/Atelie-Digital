@@ -3380,7 +3380,7 @@
               "formdata": [
                 {
                   "key": "request",
-                  "value": "{\n  \"name\": \"Ateliê da Ana\",\n  \"phone\": \"11987654321\",\n  \"email\": \"{{store_owner_username}}\",\n  \"description\": \"Peças artesanais feitas à mão.\",\n  \"category_id\": \"{{store_category_id}}\",\n  \"address\": {\n    \"zip_code\": \"01001-000\",\n    \"number\": \"100\",\n    \"complement\": \"\"\n  }\n}",
+                  "value": "{\n  \"name\": \"Ateliê da Ana\",\n  \"phone\": \"11987654321\",\n  \"email\": \"{{store_owner_username}}\",\n  \"description\": \"Peças artesanais feitas à mão.\",\n  \"category_id\": \"{{store_category_id}}\",\n  \"address\": {\n    \"zip_code\": \"01001-000\",\n    \"street\": \"Praça da Sé\",\n    \"number\": \"100\",\n    \"complement\": \"\",\n    \"neighborhood\": \"Sé\",\n    \"city\": \"São Paulo\",\n    \"state\": \"SP\"\n  }\n}",
                   "type": "text",
                   "contentType": "application/json"
                 },
