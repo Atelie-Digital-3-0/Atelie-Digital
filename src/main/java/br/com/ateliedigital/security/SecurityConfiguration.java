@@ -2,6 +2,9 @@ package br.com.ateliedigital.security;
 
 import br.com.ateliedigital.observability.TraceIdResponseFilter;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
@@ -28,6 +31,29 @@ import java.util.Map;
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfiguration {
+    /**
+     * Actuator (health/info/prometheus) sem token somente quando a requisicao chega pela porta de gestao
+     * (management.server.port, 8081), que fica apenas na rede interna (spec de observabilidade, secao 1 e 7):
+     * o Prometheus raspa /actuator/prometheus e o healthcheck do container consulta /actuator/health/readiness.
+     * Se a gestao estiver na mesma porta da API, os endpoints ficam bloqueados.
+     */
+    @Bean
+    @Order(Ordered.HIGHEST_PRECEDENCE)
+    SecurityFilterChain actuatorSecurityFilterChain(HttpSecurity http,
+            @Value("${management.server.port:-1}") int managementPort,
+            @Value("${server.port:8080}") int serverPort) throws Exception {
+        boolean isolatedManagementPort = managementPort > 0 && managementPort != serverPort;
+        return http
+                .securityMatcher(EndpointRequest.toAnyEndpoint())
+                .csrf(csrf -> csrf.disable())
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(authorize -> authorize
+                        .requestMatchers(request -> isolatedManagementPort && request.getLocalPort() == managementPort)
+                        .permitAll()
+                        .anyRequest().denyAll())
+                .build();
+    }
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         return http

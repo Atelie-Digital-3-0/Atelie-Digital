@@ -1,19 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Padrao do Spring Boot (console texto em dev; JSON com LOGGING_STRUCTURED_FORMAT_CONSOLE nos containers)
-  + appender OTEL, que envia os logs ao OTel Collector via OTLP com TraceId/SpanId nativos.
-  O appender e ligado ao SDK por OpenTelemetryLogbackInstaller; sem endpoint OTLP nada e exportado.
+  Dev/IDE: padrao do Spring Boot (console texto) + appender OTEL (logs via OTLP).
+  Nos containers o Dockerfile aponta LOGGING_CONFIG para logback-structured.xml (console JSON): um
+  logback-spring.xml customizado ignora LOGGING_STRUCTURED_FORMAT_CONSOLE quando inclui console-appender.xml.
 -->
 <configuration>
     <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
     <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
-
-    <appender name="OTEL" class="io.opentelemetry.instrumentation.logback.appender.v1_0.OpenTelemetryAppender">
-        <captureExperimentalAttributes>false</captureExperimentalAttributes>
-        <captureCodeAttributes>false</captureCodeAttributes>
-        <!-- actor_id e event_id/job_name do MDC viram atributos do log no Loki -->
-        <captureMdcAttributes>actor_id,event_id,job_name</captureMdcAttributes>
-    </appender>
+    <include resource="logback/otel-appender.xml"/>
 
     <root level="INFO">
         <appender-ref ref="CONSOLE"/>

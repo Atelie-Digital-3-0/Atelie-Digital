@@ -10,6 +10,20 @@ SELECT format('ALTER ROLE obs_monitor WITH LOGIN PASSWORD %L', :'monitor_passwor
 
 GRANT pg_monitor TO obs_monitor;
 
+-- Extensao para metricas de top queries no postgres_exporter (--collector.stat_statements).
+-- Depende de shared_preload_libraries=pg_stat_statements (definido em compose.*observability.yaml).
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_settings
+        WHERE name = 'shared_preload_libraries' AND setting LIKE '%pg_stat_statements%'
+    ) THEN
+        CREATE EXTENSION IF NOT EXISTS pg_stat_statements WITH SCHEMA public;
+    ELSE
+        RAISE NOTICE 'shared_preload_libraries sem pg_stat_statements; extensao ignorada';
+    END IF;
+END $$;
+
 DO $$
 DECLARE
     target text;

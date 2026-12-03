@@ -64,6 +64,8 @@ services:
       # /metrics e /health na porta de gestao 9000 (nao publicada): raspadas pelo atelie-observability
       KC_METRICS_ENABLED: "true"
       KC_HEALTH_ENABLED: "true"
+      KC_FEATURES: user-event-metrics
+      KC_EVENT_METRICS_USER_ENABLED: "true"
       KEYCLOAK_ROLES_CLIENT_SECRET: ${KEYCLOAK_ROLES_CLIENT_SECRET:-dev-client-secret}
     ports:
       - "${KEYCLOAK_PORT:-8180}:8080"
