@@ -1,3 +1,9 @@
+server:
+  tomcat:
+    # Expoe MBeans do Tomcat para o Micrometer registrar tomcat_threads_* (dashboard 02).
+    mbeanregistry:
+      enabled: true
+
 spring:
   config:
     # Carrega o .env (dev) quando a aplicacao e iniciada fora do docker (IDE/mvnw); variaveis do ambiente tem prioridade.
