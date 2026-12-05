@@ -63,4 +63,11 @@ public class SubAccount {
     public void markUnknown() {
         if (status == Status.REQUESTED) status = Status.UNKNOWN;
     }
+    public void failCreation() {
+        if (status == Status.REQUESTED) status = Status.FAILED;
+    }
+    public void retryCreation() {
+        if (status != Status.FAILED) throw new IllegalStateException("Only failed subaccounts can be retried");
+        status = Status.REQUESTED;
+    }
 }

@@ -24,26 +24,47 @@ public class OrderReadController {
     public OrderReadController(AccountService accounts, OrderReadService orders, ShipmentViewService shipments) {
         this.accounts = accounts; this.orders = orders; this.shipments = shipments;
     }
-    @GetMapping
-    @Operation(summary = "Listar pedidos visíveis ao cliente ou vendedor autenticado")
-    public Page<OrderReadService.View> list(JwtAuthenticationToken authentication,
-                                            @PageableDefault(size = 20) Pageable pageable) {
-        if (artisan(authentication)) return orders.sellerOrders(AccountService.keycloakId(authentication), pageable);
+    @GetMapping({"", "/customer"})
+    @PreAuthorize("hasRole('CLIENT')")
+    @Operation(summary = "Listar compras do cliente autenticado")
+    public Page<OrderReadService.View> customerOrders(JwtAuthenticationToken authentication,
+                                                      @PageableDefault(size = 20) Pageable pageable) {
         return orders.customerOrders(accounts.getCurrent(authentication).getId(), pageable);
     }
-    @GetMapping("/{id}")
-    @Operation(summary = "Consultar pedido próprio sem dados financeiros internos")
-    public OrderReadService.View get(JwtAuthenticationToken authentication, @PathVariable UUID id) {
-        if (artisan(authentication)) return orders.sellerOrder(AccountService.keycloakId(authentication), id);
+
+    @GetMapping({"/{id}", "/customer/{id}"})
+    @PreAuthorize("hasRole('CLIENT')")
+    @Operation(summary = "Consultar uma compra do cliente autenticado")
+    public OrderReadService.View customerOrder(JwtAuthenticationToken authentication, @PathVariable UUID id) {
         return orders.customerOrder(accounts.getCurrent(authentication).getId(), id);
     }
-    @GetMapping("/{id}/shipment")
-    @Operation(summary = "Consultar estado do frete do pedido autorizado")
-    public ShipmentViewService.View shipment(JwtAuthenticationToken authentication, @PathVariable UUID id) {
-        if (artisan(authentication)) return shipments.forSeller(AccountService.keycloakId(authentication), id);
+
+    @GetMapping({"/{id}/shipment", "/customer/{id}/shipment"})
+    @PreAuthorize("hasRole('CLIENT')")
+    @Operation(summary = "Consultar o frete de uma compra do cliente autenticado")
+    public ShipmentViewService.View customerShipment(JwtAuthenticationToken authentication, @PathVariable UUID id) {
         return shipments.forCustomer(accounts.getCurrent(authentication).getId(), id);
     }
-    private static boolean artisan(JwtAuthenticationToken authentication) {
-        return authentication.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ARTISAN"));
+
+    @GetMapping("/artisans")
+    @PreAuthorize("hasRole('ARTISAN')")
+    @Operation(summary = "Listar pedidos recebidos pela loja do vendedor autenticado")
+    public Page<OrderReadService.View> sellerOrders(JwtAuthenticationToken authentication,
+                                                    @PageableDefault(size = 20) Pageable pageable) {
+        return orders.sellerOrders(AccountService.keycloakId(authentication), pageable);
+    }
+
+    @GetMapping("/artisans/{id}")
+    @PreAuthorize("hasRole('ARTISAN')")
+    @Operation(summary = "Consultar um pedido recebido pela loja do vendedor autenticado")
+    public OrderReadService.View sellerOrder(JwtAuthenticationToken authentication, @PathVariable UUID id) {
+        return orders.sellerOrder(AccountService.keycloakId(authentication), id);
+    }
+
+    @GetMapping("/artisans/{id}/shipment")
+    @PreAuthorize("hasRole('ARTISAN')")
+    @Operation(summary = "Consultar o frete de um pedido recebido pela loja")
+    public ShipmentViewService.View sellerShipment(JwtAuthenticationToken authentication, @PathVariable UUID id) {
+        return shipments.forSeller(AccountService.keycloakId(authentication), id);
     }
 }

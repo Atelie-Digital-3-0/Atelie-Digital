@@ -79,7 +79,7 @@ public class StoreController {
     }
 
     @GetMapping("/me")
-    @PreAuthorize("hasRole('ARTISAN')")
+    @PreAuthorize("hasAnyRole('CLIENT', 'ARTISAN')")
     public ResponseEntity<StoreResponses.StorePublicResponse> getMyStore(
             JwtAuthenticationToken authentication
     ) {

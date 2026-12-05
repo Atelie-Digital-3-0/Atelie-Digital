@@ -50,4 +50,15 @@ class AbacatePaySubAccountGatewayTest {
                 () -> gateway.create(new SubAccountGateway.CreateSubAccount("", "123", "store-1")));
         server.verify();
     }
+
+    @Test void providerBadRequestIsADefinitiveRejection() {
+        server.expect(requestTo("https://api.abacatepay.com/v2/sub-accounts/create"))
+                .andRespond(withBadRequest().body("""
+                        {"success":false,"data":null,"error":"Função não habilitada"}
+                        """).contentType(MediaType.APPLICATION_JSON));
+        var failure = assertThrows(SubAccountGatewayException.class, () -> gateway.create(
+                new SubAccountGateway.CreateSubAccount("Vendedora", "11144477735", "store-1")));
+        assertEquals(SubAccountGatewayException.Outcome.REJECTED, failure.outcome());
+        server.verify();
+    }
 }

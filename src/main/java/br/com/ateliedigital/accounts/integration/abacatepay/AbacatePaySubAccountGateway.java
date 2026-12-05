@@ -2,6 +2,7 @@ package br.com.ateliedigital.accounts.integration.abacatepay;
 
 import org.springframework.web.client.RestClient;
 import org.springframework.http.MediaType;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.util.Map;
 
@@ -22,9 +23,22 @@ public class AbacatePaySubAccountGateway implements SubAccountGateway {
                 || request.externalId() == null || request.externalId().isBlank()) {
             throw new IllegalArgumentException("Invalid subaccount request");
         }
-        var response = client.post().uri("/sub-accounts/create").contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("name", request.name(), "taxId", request.taxId(),
-                        "externalId", request.externalId())).retrieve().body(Map.class);
+        Map<?, ?> response;
+        try {
+            response = client.post().uri("/sub-accounts/create").contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("name", request.name(), "taxId", request.taxId(),
+                            "externalId", request.externalId())).retrieve().body(Map.class);
+        } catch (RestClientResponseException failure) {
+            int status = failure.getStatusCode().value();
+            var outcome = status >= 400 && status < 500 && status != 408 && status != 409 && status != 429
+                    ? SubAccountGatewayException.Outcome.REJECTED
+                    : SubAccountGatewayException.Outcome.UNKNOWN;
+            throw new SubAccountGatewayException(outcome,
+                    "Subaccount provider rejected or did not confirm creation", failure);
+        } catch (RuntimeException failure) {
+            throw new SubAccountGatewayException(SubAccountGatewayException.Outcome.UNKNOWN,
+                    "Subaccount creation result is unknown", failure);
+        }
         var account = decode(response);
         if (!account.taxId().equals(digits(request.taxId()))
                 || !account.externalId().equals(request.externalId())) {

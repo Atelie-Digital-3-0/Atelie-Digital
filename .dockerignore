@@ -5,5 +5,4 @@ target/
 *.iml
 .env
 .DS_Store
-infra/
 docs/
