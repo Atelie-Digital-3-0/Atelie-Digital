@@ -2,6 +2,7 @@ package br.com.ateliedigital.accounts.service;
 
 import br.com.ateliedigital.accounts.model.SubAccount;
 import br.com.ateliedigital.accounts.repository.SubAccountRepository;
+import br.com.ateliedigital.exceptions.RuleConflit;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -19,7 +20,7 @@ class StorePaymentAccountsTest {
         var storeId = UUID.randomUUID();
         var account = new SubAccount(storeId, UUID.randomUUID(), Instant.now());
         when(repository.findByStoreId(storeId)).thenReturn(Optional.of(account));
-        assertThrows(IllegalStateException.class, () -> service.activeProviderId(storeId));
+        assertThrows(RuleConflit.class, () -> service.activeProviderId(storeId));
         account.activate("sacc_active");
         assertEquals("sacc_active", service.activeProviderId(storeId));
     }
@@ -27,6 +28,6 @@ class StorePaymentAccountsTest {
     @Test void missingSubAccountCannotReceiveStoreSplit() {
         var storeId = UUID.randomUUID();
         when(repository.findByStoreId(storeId)).thenReturn(Optional.empty());
-        assertThrows(IllegalStateException.class, () -> service.activeProviderId(storeId));
+        assertThrows(RuleConflit.class, () -> service.activeProviderId(storeId));
     }
 }

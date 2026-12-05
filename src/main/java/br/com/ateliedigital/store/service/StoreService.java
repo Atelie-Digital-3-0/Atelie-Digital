@@ -151,7 +151,7 @@ public class StoreService {
     public StoreResponses.StorePublicResponse getStoreById(UUID storeId) {
         StoreModel store = findActiveStore(storeId);
 
-        return storeMapper.toResponse(store);
+        return toPublicResponse(store);
     }
     @Transactional(readOnly = true)
     public void validateStoreOwnership(UUID storeId, UUID artisanId) {
@@ -167,7 +167,7 @@ public class StoreService {
                         new ResourceNotFoundException("Store not found")
                 );
 
-        return storeMapper.toResponse(store);
+        return toPublicResponse(store);
     }
 
     @Transactional

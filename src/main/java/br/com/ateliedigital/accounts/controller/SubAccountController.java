@@ -15,12 +15,12 @@ import java.util.UUID;
 public class SubAccountController {
     private final SubAccountService service;
     public SubAccountController(SubAccountService service) { this.service = service; }
-    @PostMapping @PreAuthorize("hasRole('ARTISAN')")
+    @PostMapping @PreAuthorize("hasAnyRole('CLIENT', 'ARTISAN')")
     public ResponseEntity<SubAccountService.View> provision(@PathVariable UUID storeId,
                                                               JwtAuthenticationToken authentication) {
         return ResponseEntity.ok(service.provision(storeId, AccountService.keycloakId(authentication)));
     }
-    @GetMapping @PreAuthorize("hasRole('ARTISAN')")
+    @GetMapping @PreAuthorize("hasAnyRole('CLIENT', 'ARTISAN')")
     public ResponseEntity<SubAccountService.View> get(@PathVariable UUID storeId,
                                                         JwtAuthenticationToken authentication) {
         return ResponseEntity.ok(service.get(storeId, AccountService.keycloakId(authentication)));

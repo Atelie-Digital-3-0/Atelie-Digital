@@ -1,6 +1,7 @@
 package br.com.ateliedigital.accounts;
 
 import br.com.ateliedigital.accounts.integration.abacatepay.SubAccountGateway;
+import br.com.ateliedigital.accounts.integration.abacatepay.SubAccountGatewayException;
 import br.com.ateliedigital.accounts.model.Account;
 import br.com.ateliedigital.accounts.model.SubAccount;
 import br.com.ateliedigital.accounts.repository.AccountRepository;
@@ -83,6 +84,30 @@ class SubAccountServiceTest {
         assertEquals(SubAccount.Status.UNKNOWN, service.provision(storeId, ownerId).status());
         assertEquals(SubAccount.Status.UNKNOWN, service.provision(storeId, ownerId).status());
         verify(gateway, times(1)).create(any());
+    }
+
+    @Test void definitiveRejectionCanBeRetriedAfterProviderFeatureIsEnabled() {
+        var persisted = new AtomicReference<SubAccount>();
+        when(accounts.findByStoreId(storeId)).thenAnswer(ignored -> Optional.ofNullable(persisted.get()));
+        when(accounts.lockByStoreId(storeId)).thenAnswer(ignored -> Optional.ofNullable(persisted.get()));
+        when(accounts.saveAndFlush(any(SubAccount.class))).thenAnswer(invocation -> {
+            var account = invocation.getArgument(0, SubAccount.class);
+            persisted.set(account);
+            return account;
+        });
+        var owner = owner();
+        when(owners.findByKeycloakId(ownerId)).thenReturn(Optional.of(owner));
+        when(gateway.create(any()))
+                .thenThrow(new SubAccountGatewayException(SubAccountGatewayException.Outcome.REJECTED,
+                        "feature disabled", null))
+                .thenReturn(new SubAccountGateway.SubAccount("sacc_enabled", owner.getCpf(),
+                        storeId.toString(), 0, 0, true));
+
+        assertEquals(SubAccount.Status.FAILED, service.provision(storeId, ownerId).status());
+        var retried = service.provision(storeId, ownerId);
+        assertEquals(SubAccount.Status.ACTIVE, retried.status());
+        assertEquals("sacc_enabled", retried.providerId());
+        verify(gateway, times(2)).create(any());
     }
 
     @Test void ownershipIsCheckedBeforeExposingAccountOrCallingGateway() {

@@ -49,6 +49,14 @@ public class SubAccountAuditTrail {
         updated(before, account, "Resultado da criação da subconta desconhecido; aguardando conciliação.");
     }
 
+    public void creationRejected(Map<String, String> before, SubAccount account) {
+        updated(before, account, "Criação da subconta rejeitada definitivamente pelo provedor.");
+    }
+
+    public void retried(Map<String, String> before, SubAccount account) {
+        updated(before, account, "Nova tentativa de criação após rejeição definitiva.");
+    }
+
     public void recovered(Map<String, String> before, SubAccount account) {
         updated(before, account, "Subconta localizada no provedor pela conciliação.");
     }

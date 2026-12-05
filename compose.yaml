@@ -70,6 +70,7 @@ services:
     ports:
       - "${KEYCLOAK_PORT:-8180}:8080"
     volumes:
+      - keycloak-data:/opt/keycloak/data
       - ./infra/keycloack/realm-atelie-dev.json:/opt/keycloak/data/import/realm-atelie.json:ro
       - ./infra/keycloack/themes/atelie:/opt/keycloak/themes/atelie:ro
     depends_on:
@@ -100,16 +101,39 @@ services:
     restart: unless-stopped
 
   minio-init:
-    image: cgr.dev/chainguard/minio-client:latest
+    image: cgr.dev/chainguard/minio:latest
     container_name: atelie-minio-init
     depends_on:
       - minio
     environment:
       MC_HOST_local: http://${MINIO_ACCESS_KEY}:${MINIO_SECRET_KEY}@minio:9000
-    command: [ "mb", "--ignore-existing", "local/${MINIO_BUCKET:-atelie-media}" ]
+    entrypoint: [ "/bin/sh", "-c" ]
+    command:
+      - >-
+        mc mb --ignore-existing local/${MINIO_BUCKET:-atelie-media} &&
+        mc anonymous set download local/${MINIO_BUCKET:-atelie-media}
     restart: on-failure
 
+  nginx:
+    build:
+      context: .
+      dockerfile: infra/nginx/Dockerfile
+    container_name: atelie-nginx
+    ports:
+      - "${NGINX_PORT:-80}:80"
+      - "443:443"
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - /var/www/certbot:/var/www/certbot:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - keycloak
+    restart: unless-stopped
+
 volumes:
+  keycloak-data:
   postgres-data:
   redis-data:
   rabbitmq-data:
