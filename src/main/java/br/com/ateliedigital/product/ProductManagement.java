@@ -1,9 +1,12 @@
 package br.com.ateliedigital.product;
 
 import br.com.ateliedigital.exceptions.ResourceNotFoundException;
+import br.com.ateliedigital.product.model.ProductModel;
 import br.com.ateliedigital.product.model.ProductVariationModel;
+import br.com.ateliedigital.product.repository.ProductRepository;
 import br.com.ateliedigital.product.repository.ProductVariationRepository;
 import br.com.ateliedigital.store.StoreManagement;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,12 +22,38 @@ import java.util.UUID;
 @Service
 public class ProductManagement {
 
+    private final ProductRepository productRepository;
     private final ProductVariationRepository variationRepository;
     private final StoreManagement storeManagement;
 
-    public ProductManagement(ProductVariationRepository variationRepository, StoreManagement storeManagement) {
+    @Autowired
+    public ProductManagement(
+            ProductRepository productRepository,
+            ProductVariationRepository variationRepository,
+            StoreManagement storeManagement
+    ) {
+        this.productRepository = productRepository;
         this.variationRepository = variationRepository;
         this.storeManagement = storeManagement;
+    }
+
+    public ProductManagement(ProductVariationRepository variationRepository, StoreManagement storeManagement) {
+        this(null, variationRepository, storeManagement);
+    }
+
+    /**
+     * Garante que o produto existe, nao foi excluido e pertence a uma loja ativa.
+     * Lanca {@link ResourceNotFoundException} caso contrario.
+     */
+    @Transactional(readOnly = true)
+    public void validateActiveProduct(UUID productId) {
+        ProductModel product = productRepository.findActiveById(productId)
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+        try {
+            storeManagement.validateActiveStore(product.getStoreId());
+        } catch (ResourceNotFoundException exception) {
+            throw new ResourceNotFoundException("Product not found");
+        }
     }
 
     /**
