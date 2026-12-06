@@ -1,7 +1,7 @@
 package br.com.ateliedigital.review.controller;
 
 import br.com.ateliedigital.review.dto.ReviewSummaryResponse;
-import br.com.ateliedigital.review.integration.ia.ReviewSummaryClient;
+import br.com.ateliedigital.review.service.ReviewSummaryService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -15,14 +15,14 @@ import java.util.UUID;
  */
 @RestController
 public class ReviewSummaryController {
-    private final ReviewSummaryClient reviewSummaryClient;
+    private final ReviewSummaryService reviewSummaryService;
 
-    public ReviewSummaryController(ReviewSummaryClient reviewSummaryClient) {
-        this.reviewSummaryClient = reviewSummaryClient;
+    public ReviewSummaryController(ReviewSummaryService reviewSummaryService) {
+        this.reviewSummaryService = reviewSummaryService;
     }
 
     @GetMapping("/api/products/{productId}/reviews/summary")
     public ResponseEntity<ReviewSummaryResponse> summary(@PathVariable UUID productId) {
-        return ResponseEntity.ok(new ReviewSummaryResponse(productId, reviewSummaryClient.summarize(productId)));
+        return ResponseEntity.ok(reviewSummaryService.getSummary(productId));
     }
 }
