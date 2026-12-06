@@ -60,7 +60,8 @@ spring:
       classpath:db/migration/orders, 
       classpath:db/migration/store,
       classpath:db/migration/integration,
-      classpath:db/migration/audit
+      classpath:db/migration/audit,
+      classpath:db/callback
   autoconfigure:
     exclude: org.springframework.modulith.events.amqp.RabbitEventExternalizerConfiguration
   rabbitmq:
@@ -227,6 +228,12 @@ atelie:
     max-quantity-per-item: 99
     max-distinct-items: 50
     key-prefix: "cart:"
+  ia:
+    # atelie-ia-api: resumo das avaliacoes de produtos gerado por LLM (GET /api/products/{id}/reviews/summary).
+    base-url: ${IA_API_BASE_URL:http://localhost:8002/api/v1}
+    connect-timeout: 2s
+    # Catalogo + LLM: bem acima do atelie.http.read-timeout das outras integracoes.
+    read-timeout: ${IA_API_READ_TIMEOUT:60s}
   events:
     resubmit-interval: 1m
     resubmit-min-age: 1m
