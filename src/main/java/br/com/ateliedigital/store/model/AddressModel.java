@@ -39,7 +39,6 @@ public class AddressModel {
     @Column(length = 255)
     private String complement;
 
-    @OneToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "store_id", nullable = false, unique = true)
+    @OneToOne(mappedBy = "address", fetch = FetchType.LAZY)
     private StoreModel store;
 }

@@ -5,8 +5,8 @@ import br.com.ateliedigital.cart.dto.CartResponses.CartItemStatus;
 import br.com.ateliedigital.cart.dto.CartResponses.CartResponse;
 import br.com.ateliedigital.cart.dto.CartResponses.RemovalReason;
 import br.com.ateliedigital.cart.dto.CartResponses.RemovedCartItem;
-import br.com.ateliedigital.cart.integration.catalog.ProductSnapshot;
 import br.com.ateliedigital.cart.model.CartItem;
+import br.com.ateliedigital.product.ProductVariationDetails;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -16,6 +16,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -28,11 +29,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 class CartMapperTest {
     private static final Instant ADDED = Instant.parse("2026-11-19T10:00:00Z");
     private static final Instant UPDATED = Instant.parse("2026-11-20T12:00:00Z");
+    private static final UUID VARIANT_ID = UUID.fromString("00000000-0000-0000-0000-000000000007");
+    private static final UUID PRODUCT_ID = UUID.fromString("00000000-0000-0000-0000-000000000070");
+    private static final UUID STORE_ID = UUID.fromString("00000000-0000-0000-0000-000000000700");
 
     private final CartMapper mapper = new CartMapper();
 
     @Nested
-    @DisplayName("toResponse: item conferido no catalogo")
+    @DisplayName("toResponse: item conferido com a variacao atual")
     class ToResponse {
 
         /**
@@ -64,16 +68,17 @@ class CartMapperTest {
         }
 
         @Test
-        @DisplayName("Dados exibidos vem do catalogo; datas e quantidade vem do item gravado")
-        void currentCatalogDataIsShown() {
+        @DisplayName("Dados exibidos vem da variacao atual; datas e quantidade vem do item gravado")
+        void currentProductDataIsShown() {
             CartItem saved = new CartItem("7", "old-product", "old-store", 2, new BigDecimal("10.00"), "OLD-SKU",
                     "verde", "P", ADDED, UPDATED);
-            ProductSnapshot current = new ProductSnapshot("7", "product-7", "store-1", new BigDecimal("10.00"), 8,
-                    "SKU-7", "azul", "M");
+            ProductVariationDetails current = new ProductVariationDetails(VARIANT_ID, PRODUCT_ID, STORE_ID,
+                    new BigDecimal("10.00"), 8, "SKU-7", "azul", "M");
 
             CartItemResponse response = mapper.toResponse(saved, current);
 
-            assertThat(response).isEqualTo(new CartItemResponse("7", "product-7", "store-1", "SKU-7", "azul", "M", 2,
+            assertThat(response).isEqualTo(new CartItemResponse("7", PRODUCT_ID.toString(), STORE_ID.toString(), "SKU-7",
+                    "azul", "M", 2,
                     new BigDecimal("10.00"), null, new BigDecimal("20.00"), 8, CartItemStatus.AVAILABLE,
                     ADDED, UPDATED));
         }
@@ -115,45 +120,17 @@ class CartMapperTest {
     }
 
     @Nested
-    @DisplayName("toUnverifiedResponse: catalogo indisponivel")
-    class ToUnverifiedResponse {
-
-        @Test
-        @DisplayName("Usa os dados do snapshot, sem estoque nem preco anterior, com status UNVERIFIED")
-        void usesSnapshotData() {
-            CartItem saved = new CartItem("7", "product-7", "store-1", 3, new BigDecimal("1.5"), "SKU-7", "azul",
-                    "M", ADDED, UPDATED);
-
-            CartItemResponse response = mapper.toUnverifiedResponse(saved);
-
-            assertThat(response).isEqualTo(new CartItemResponse("7", "product-7", "store-1", "SKU-7", "azul", "M", 3,
-                    new BigDecimal("1.50"), null, new BigDecimal("4.50"), null, CartItemStatus.UNVERIFIED,
-                    ADDED, UPDATED));
-        }
-
-        @Test
-        @DisplayName("Snapshot sem preco: preco nulo e subtotal zero")
-        void nullPrice() {
-            CartItemResponse response = mapper.toUnverifiedResponse(item(3, null));
-
-            assertThat(response.unitPrice()).isNull();
-            assertThat(response.subtotal()).isEqualTo(new BigDecimal("0.00"));
-        }
-    }
-
-    @Nested
     @DisplayName("toCart: totais do carrinho")
     class ToCart {
 
         @Test
-        @DisplayName("Lista vazia: totais zerados com 2 casas e carrinho verificado")
+        @DisplayName("Lista vazia: totais zerados com 2 casas")
         void emptyCart() {
             CartResponse cart = mapper.toCart(List.of(), List.of());
 
             assertThat(cart.totalItems()).isZero();
             assertThat(cart.totalQuantity()).isZero();
             assertThat(cart.totalPrice()).isEqualTo(new BigDecimal("0.00"));
-            assertThat(cart.verified()).isTrue();
             assertThat(cart.items()).isEmpty();
             assertThat(cart.removedItems()).isEmpty();
         }
@@ -172,21 +149,8 @@ class CartMapperTest {
             assertThat(cart.totalItems()).isEqualTo(3);
             assertThat(cart.totalQuantity()).isEqualTo(3);
             assertThat(cart.totalPrice()).isEqualTo(new BigDecimal("45.00"));
-            assertThat(cart.verified()).isTrue();
             assertThat(cart.items()).isEqualTo(items);
             assertThat(cart.removedItems()).isEqualTo(removed);
-        }
-
-        @Test
-        @DisplayName("Um unico item UNVERIFIED torna o carrinho nao verificado, mas conta nos totais")
-        void unverifiedItemMarksCartAsNotVerified() {
-            CartResponse cart = mapper.toCart(List.of(
-                    response(1, "10.00", CartItemStatus.AVAILABLE),
-                    response(2, "3.00", CartItemStatus.UNVERIFIED)), List.of());
-
-            assertThat(cart.verified()).isFalse();
-            assertThat(cart.totalQuantity()).isEqualTo(3);
-            assertThat(cart.totalPrice()).isEqualTo(new BigDecimal("13.00"));
         }
 
         @Test
@@ -208,8 +172,9 @@ class CartMapperTest {
                 "SKU-7", "azul", "M", ADDED, UPDATED);
     }
 
-    private static ProductSnapshot product(String price, int stock) {
-        return new ProductSnapshot("7", "product-7", "store-1", new BigDecimal(price), stock, "SKU-7", "azul", "M");
+    private static ProductVariationDetails product(String price, int stock) {
+        return new ProductVariationDetails(VARIANT_ID, PRODUCT_ID, STORE_ID, new BigDecimal(price), stock, "SKU-7",
+                "azul", "M");
     }
 
     private static CartItemResponse response(int quantity, String subtotal, CartItemStatus status) {

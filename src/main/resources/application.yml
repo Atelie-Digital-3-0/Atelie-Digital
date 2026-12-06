@@ -1,3 +1,9 @@
+server:
+  tomcat:
+    # Expoe MBeans do Tomcat para o Micrometer registrar tomcat_threads_* (dashboard 02).
+    mbeanregistry:
+      enabled: true
+
 spring:
   config:
     # Carrega o .env (dev) quando a aplicacao e iniciada fora do docker (IDE/mvnw); variaveis do ambiente tem prioridade.
@@ -45,15 +51,16 @@ spring:
       write-bigdecimal-as-plain: true
   flyway:
     enabled: true
-    schemas: outbox,accounts,catalog,orders,store,integration
+    schemas: outbox,accounts,product,orders,store,integration,audit
     default-schema: accounts
     create-schemas: true
     locations: >-
       classpath:db/migration/accounts,
-      classpath:db/migration/catalog,
+      classpath:db/migration/product,
       classpath:db/migration/orders, 
       classpath:db/migration/store,
-      classpath:db/migration/integration
+      classpath:db/migration/integration,
+      classpath:db/migration/audit
   autoconfigure:
     exclude: org.springframework.modulith.events.amqp.RabbitEventExternalizerConfiguration
   rabbitmq:
@@ -66,8 +73,12 @@ spring:
     publisher-returns: true
     template:
       mandatory: true
+      # Span PRODUCER + traceparent/tracestate nos headers AMQP (payload intocado)
+      observation-enabled: true
     listener:
       simple:
+        # Span CONSUMER ligado ao produtor a partir dos headers AMQP
+        observation-enabled: true
         default-requeue-rejected: false
         retry:
           enabled: true
@@ -82,7 +93,71 @@ spring:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/atelie}
           audiences: ${atelie.security.audience}
 
+# Observabilidade (atelie-observability): contrato em docs/observability-agent-spec.md.
+# Traces e logs saem via OTLP apenas quando OTEL_EXPORTER_OTLP_ENDPOINT (ou as propriedades
+# management.opentelemetry.*.export.otlp.endpoint) estiver definido; sem ele (testes, IDE) nada e exportado.
+# As variaveis OTEL_* padrao sao mapeadas pelo Spring Boot (management.opentelemetry.map-environment-variables).
+management:
+  server:
+    # Porta interna isolada: nunca publicar no proxy/internet (spec 1 e 7)
+    port: ${MANAGEMENT_PORT:8081}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      # Contribuidores ausentes em algum contexto (ex.: testes fatiados) nao derrubam a inicializacao
+      validate-group-membership: false
+      group:
+        liveness:
+          include: livenessState
+        # Somente dependencias locais essenciais; APIs de terceiros (ViaCEP, Melhor Envio, AbacatePay) ficam fora
+        readiness:
+          include: readinessState,db,redis,rabbit,minio
+        dependencies:
+          include: db,redis,rabbit,minio,diskSpace
+          show-details: always
+  metrics:
+    # Labels comuns a todas as series (os dashboards filtram por elas); nunca IDs de negocio (spec 6.2)
+    tags:
+      service.name: ${spring.application.name}
+      service.namespace: atelie-digital
+      service.version: ${atelie.observability.version}
+      service.instance.id: ${atelie.observability.instance-id}
+      deployment.environment.name: ${atelie.observability.environment}
+      deployment.environment: ${atelie.observability.environment}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        http.client.requests: true
+        atelie.external.call: true
+        atelie.job.execution: true
+  otlp:
+    metrics:
+      export:
+        # Metricas vao por scrape de /actuator/prometheus; nao duplicar a serie via OTLP (spec 7)
+        enabled: false
+  tracing:
+    sampling:
+      # 100% na aplicacao; a amostragem de producao e feita pelo tail_sampling do OTel Collector
+      probability: ${TRACING_SAMPLING_PROBABILITY:1.0}
+  opentelemetry:
+    resource-attributes:
+      service.namespace: atelie-digital
+      service.version: ${atelie.observability.version}
+      service.instance.id: ${atelie.observability.instance-id}
+      deployment.environment.name: ${atelie.observability.environment}
+      deployment.environment: ${atelie.observability.environment}
+
 atelie:
+  observability:
+    environment: ${DEPLOYMENT_ENVIRONMENT:dev}
+    version: ${SERVICE_VERSION:@project.version@}
+    # Hostname do container (cada replica distinta); fora do docker cai em "local"
+    instance-id: ${HOSTNAME:local}
   security:
     audience: ${KEYCLOAK_AUDIENCE:atelie-core}
     cors:
@@ -100,9 +175,44 @@ atelie:
     secret-key: ${MINIO_SECRET_KEY}
     bucket: ${MINIO_BUCKET:atelie-media}
     max-file-size: 5MB
+  audit:
+    # Envio dos logs ao RabbitMQ. Ligar quando o servico de logs estiver disponivel no ambiente: ate la os eventos
+    # ficam pendentes na outbox e sao enviados quando a publicacao for ligada.
+    publish-enabled: ${AUDIT_PUBLISH_ENABLED:false}
+    exchange: logs.events
+    routing-key: logs.register
+    confirm-timeout: 5s
+    # Apaga da outbox os logs ja entregues: depois disso, eles ficam somente no banco do servico de logs.
+    # retention: prazo mantido apos a entrega (0s = proxima limpeza).
+    cleanup:
+      enabled: ${AUDIT_CLEANUP_ENABLED:true}
+      interval-ms: ${AUDIT_CLEANUP_INTERVAL_MS:60000}
+      retention: ${AUDIT_CLEANUP_RETENTION:0s}
   outbox:
     enabled: true
     poll-interval-ms: 5000
+    # Atualizacao dos gauges atelie.outbox.backlog / atelie.outbox.oldest_pending.age
+    metrics-interval-ms: 15000
+  accounts:
+    subaccounts:
+      enabled: true
+  orders:
+    enabled: true
+    expected-pix-fee-cents: ${EXPECTED_PIX_FEE_CENTS:80}
+    melhorenvio:
+      base-url: ${MELHORENVIO_BASE_URL:https://sandbox.melhorenvio.com.br/api/v2/me}
+      token: ${MELHORENVIO_TOKEN:dev-token}
+      user-agent: ${MELHORENVIO_USER_AGENT:Atelie Digital (dev@example.com)}
+  product:
+    reviews:
+      purchase-validation-enabled: ${PRODUCT_REVIEWS_PURCHASE_VALIDATION_ENABLED:true}
+  integrations:
+    abacatepay:
+      base-url: ${ABACATEPAY_BASE_URL:https://api.abacatepay.com/v2}
+      token: ${ABACATEPAY_TOKEN}
+      development: ${ABACATEPAY_DEVELOPMENT:true}
+      webhook-secret: ${ABACATEPAY_WEBHOOK_SECRET:}
+      webhook-signing-key: ${ABACATEPAY_WEBHOOK_SIGNING_KEY:}
   http:
     connect-timeout: 2s
     read-timeout: 3s
@@ -117,9 +227,6 @@ atelie:
     max-quantity-per-item: 99
     max-distinct-items: 50
     key-prefix: "cart:"
-  catalog:
-    # Catalogo consultado pelo carrinho para validar os produtos (atelie-catalog-api).
-    base-url: ${CATALOG_API_BASE_URL:http://localhost:8008/api/v1/catalog}
   ia:
     # atelie-ia-api: resumo das avaliacoes de produtos gerado por LLM (GET /api/products/{id}/reviews/summary).
     base-url: ${IA_API_BASE_URL:http://localhost:8002/api/v1}
@@ -131,7 +238,3 @@ atelie:
     resubmit-min-age: 1m
     max-resubmit-attempts: 5
     confirm-timeout: 5s
-
-integrations:
-  rabbitmq:
-    exchange: ${AUDIT_RABBITMQ_EXCHANGE:atelie.audit}

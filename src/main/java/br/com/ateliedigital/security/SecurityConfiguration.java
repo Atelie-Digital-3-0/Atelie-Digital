@@ -1,6 +1,10 @@
 package br.com.ateliedigital.security;
 
+import br.com.ateliedigital.observability.TraceIdResponseFilter;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
@@ -27,6 +31,29 @@ import java.util.Map;
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfiguration {
+    /**
+     * Actuator (health/info/prometheus) sem token somente quando a requisicao chega pela porta de gestao
+     * (management.server.port, 8081), que fica apenas na rede interna (spec de observabilidade, secao 1 e 7):
+     * o Prometheus raspa /actuator/prometheus e o healthcheck do container consulta /actuator/health/readiness.
+     * Se a gestao estiver na mesma porta da API, os endpoints ficam bloqueados.
+     */
+    @Bean
+    @Order(Ordered.HIGHEST_PRECEDENCE)
+    SecurityFilterChain actuatorSecurityFilterChain(HttpSecurity http,
+            @Value("${management.server.port:-1}") int managementPort,
+            @Value("${server.port:8080}") int serverPort) throws Exception {
+        boolean isolatedManagementPort = managementPort > 0 && managementPort != serverPort;
+        return http
+                .securityMatcher(EndpointRequest.toAnyEndpoint())
+                .csrf(csrf -> csrf.disable())
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(authorize -> authorize
+                        .requestMatchers(request -> isolatedManagementPort && request.getLocalPort() == managementPort)
+                        .permitAll()
+                        .anyRequest().denyAll())
+                .build();
+    }
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         return http
@@ -37,8 +64,11 @@ public class SecurityConfiguration {
                         .requestMatchers("/", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         // Vitrine publica apenas para leitura: cadastrar/alterar lojas e produtos exige token
                         // (o dono da loja e identificado pelo JWT e recebe o papel ARTISAN no cadastro da loja).
-                        .requestMatchers(HttpMethod.GET, "/api/home/**", "/api/products/**", "/api/stores/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/home/**", "/api/products/**", "/api/stores/**", "/api/reviews/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/products/me/favorites").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/accounts").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/orders/webhooks/abacatepay").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/accounts/webhooks/abacatepay/withdrawals").permitAll()
                         .requestMatchers("/api/audit/**", "/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer
@@ -55,8 +85,10 @@ public class SecurityConfiguration {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(allowedOrigins.stream().filter(origin -> !origin.isBlank()).toList());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type"));
-        configuration.setExposedHeaders(List.of("Location"));
+        // traceparent/tracestate/baggage: o atelie-web (Grafana Faro) propaga o trace do navegador para a API.
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key",
+                "traceparent", "tracestate", "baggage"));
+        configuration.setExposedHeaders(List.of("Location", TraceIdResponseFilter.HEADER));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", configuration);
         return source;

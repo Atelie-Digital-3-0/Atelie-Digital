@@ -61,7 +61,7 @@ public class OutboxServiceTest {
 
         when(repository.findById(eventId)).thenReturn(Optional.of(event));
 
-        outboxService.markFailed(eventId, error);
+        outboxService.markFailed(eventId, error, false);
 
         assertEquals(OutboxStatus.PENDING, event.getStatus());
         assertEquals(error, event.getLastError());
@@ -77,12 +77,24 @@ public class OutboxServiceTest {
 
         when(repository.findById(eventId)).thenReturn(Optional.of(event));
 
-        outboxService.markFailed(eventId, "Processing failed");
+        outboxService.markFailed(eventId, "Processing failed", false);
 
         assertEquals(OutboxStatus.DEAD, event.getStatus());
         assertEquals("Processing failed", event.getLastError());
         assertNull(event.getLockedUntil());
 
         verify(repository).findById(eventId);
+    }
+
+    @Test
+    void shouldKeepRetryingEventThatMustBeDelivered() {
+        event.setAttempts(30);
+
+        when(repository.findById(eventId)).thenReturn(Optional.of(event));
+
+        outboxService.markFailed(eventId, "Broker unavailable", true);
+
+        assertEquals(OutboxStatus.PENDING, event.getStatus());
+        assertTrue(event.getNextAttemptAt().isBefore(Instant.now().plusSeconds(3601)));
     }
 }

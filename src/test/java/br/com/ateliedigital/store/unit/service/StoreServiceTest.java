@@ -3,6 +3,7 @@ package br.com.ateliedigital.store.unit.service;
 import br.com.ateliedigital.exceptions.ResourceNotFoundException;
 import br.com.ateliedigital.exceptions.VioletedRule;
 import br.com.ateliedigital.outbox.OutboxManagement;
+import br.com.ateliedigital.store.audit.StoreAuditTrail;
 import br.com.ateliedigital.store.dto.requests.StoreAddressRequests;
 import br.com.ateliedigital.store.dto.requests.StoreRequests;
 import br.com.ateliedigital.store.dto.responses.StoreResponses;
@@ -30,6 +31,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import org.springframework.security.access.AccessDeniedException;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -65,6 +67,9 @@ public class StoreServiceTest {
 
     @Mock
     private OutboxManagement outboxManagement;
+
+    @Mock
+    private StoreAuditTrail auditTrail;
 
     @InjectMocks
     private StoreService storeService;
@@ -142,8 +147,17 @@ public class StoreServiceTest {
 
         when(storeMapper.toEntity(request)).thenReturn(store);
 
-        when(addressService.validateAndFormatZipCode("59000-000"))
-                .thenReturn("59000-000");
+        doAnswer(invocation -> {
+                    AddressModel currentAddress = store.getAddress();
+                    currentAddress.setZipCode("59000-000");
+                    currentAddress.setStreet("Rua das Flores");
+                    currentAddress.setNeighborhood("Centro");
+                    currentAddress.setCity("Natal");
+                    currentAddress.setState("RN");
+                    return null;
+                })
+                .when(addressService)
+                .applyZipCodeLookup(store.getAddress());
 
         when(storeRepository.save(store)).thenReturn(store);
 
@@ -254,8 +268,9 @@ public class StoreServiceTest {
 
         when(storeMapper.toEntity(request)).thenReturn(store);
 
-        when(addressService.validateAndFormatZipCode("59000-000"))
-                .thenThrow(new IllegalArgumentException("Invalid zip code"));
+        doThrow(new IllegalArgumentException("Invalid zip code"))
+                .when(addressService)
+                .applyZipCodeLookup(store.getAddress());
 
         assertThrows(
                 IllegalArgumentException.class,
@@ -340,26 +355,56 @@ public class StoreServiceTest {
     void shouldUpdateStoreWhenRequesterIsOwner() {
         StoreRequests.UpdateStoreRequest request =
                 new StoreRequests.UpdateStoreRequest(
-                        null,
-                        null,
                         "Nova descrição",
+                        null,
+                        null,
                         null
                 );
 
         when(storeRepository.findByIdAndDeletedAtIsNull(storeId))
                 .thenReturn(Optional.of(store));
 
-        when(storeMapper.toResponse(store)).thenReturn(response);
+        doAnswer(invocation -> {
+                    store.setDescription(request.description());
+                    return null;
+                })
+                .when(storeMapper)
+                .updateEntity(request, store);
+
+        when(storeMapper.toResponse(store)).thenAnswer(invocation ->
+                new StoreResponses.StorePublicResponse(
+                        storeId,
+                        artisanId,
+                        store.getName(),
+                        store.getPhone(),
+                        store.getEmail(),
+                        store.getDescription(),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null
+                )
+        );
 
         StoreResponses.StorePublicResponse result =
                 storeService.updateStore(storeId, artisanId, request, null,
                 null);
 
         assertNotNull(result);
+        assertEquals("Nova descrição", result.description());
+
+        StoreResponses.StorePublicResponse publicResult =
+                storeService.getStoreById(storeId);
+
+        assertEquals("Nova descrição", publicResult.description());
+        assertEquals("Nova descrição", store.getDescription());
 
         verify(storeMapper).updateEntity(request, store);
         verify(addressMapper, never()).updateEntity(any(), any());
-        verify(storeMapper).toResponse(store);
+        verifyNoInteractions(auditTrail);
+        verify(storeMapper, times(2)).toResponse(store);
     }
 
     @Test
@@ -430,6 +475,12 @@ public class StoreServiceTest {
                 .validateAndFormatZipCode("12345-678");
 
         assertEquals("12345-678", address.getZipCode());
+
+        var order = inOrder(auditTrail, addressMapper, addressService);
+        order.verify(auditTrail).snapshot(address);
+        order.verify(addressMapper).updateEntity(addressRequest, address);
+        order.verify(addressService).validateAndFormatZipCode("12345-678");
+        order.verify(auditTrail).addressUpdated(anyMap(), same(address));
     }
 
     @Test
@@ -564,5 +615,23 @@ public class StoreServiceTest {
                         null
                 )
         );
+    }
+
+    @Test
+    void shouldListStoreCategories() {
+        CategoryModel anotherCategory = new CategoryModel();
+        anotherCategory.setId(UUID.randomUUID());
+        anotherCategory.setName("Cerâmica");
+
+        when(categoryRepository.findAllByOrderByNameAsc())
+                .thenReturn(List.of(category, anotherCategory));
+
+        List<StoreResponses.CategoryResponse> result =
+                storeService.getCategories();
+
+        assertEquals(2, result.size());
+        assertEquals(categoryId, result.getFirst().id());
+        assertEquals("Artesanato", result.getFirst().name());
+        verify(categoryRepository).findAllByOrderByNameAsc();
     }
 }

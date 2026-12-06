@@ -5,6 +5,7 @@ import br.com.ateliedigital.store.controller.StoreController;
 import br.com.ateliedigital.store.dto.requests.StoreRequests.CreateStoreRequest;
 import br.com.ateliedigital.store.dto.requests.StoreRequests.UpdateStoreRequest;
 import br.com.ateliedigital.store.dto.responses.StoreAddressResponses.AddressResponse;
+import br.com.ateliedigital.store.dto.responses.StoreResponses;
 import br.com.ateliedigital.store.dto.responses.StoreResponses.CategoryResponse;
 import br.com.ateliedigital.store.dto.responses.StoreResponses.StorePublicResponse;
 import br.com.ateliedigital.store.service.StoreService;
@@ -12,7 +13,9 @@ import br.com.ateliedigital.store.service.StoreService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -30,6 +33,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -109,14 +113,14 @@ public class StoreControllerTest {
                    "phone": "(84) 99999-9999",
                    "email": "contato@atelieartesanal.com",
                    "description": "Produtos feitos à mão",
-                   "categoryId": "%s",
+                   "category_id": "%s",
                    "address": {
                        "street": "Rua Principal",
                        "number": "100",
                        "neighborhood": "Centro",
                        "city": "Pau dos Ferros",
                        "state": "RN",
-                       "zipCode": "59900-000",
+                       "zip_code": "59900-000",
                        "complement": "Próximo à praça"
                     }
                 }
@@ -281,7 +285,12 @@ public class StoreControllerTest {
 
         String updateJson = """
             {
-                "description": "Nova descrição da loja"
+                "description": "Nova descrição da loja",
+                "phone": "+55 966598-7610",
+                "email": "contato@atelie.com.br",
+                "address": {
+                    "zip_code": "01001-000"
+                }
             }
             """;
 
@@ -351,6 +360,33 @@ public class StoreControllerTest {
         verifyNoInteractions(storeService);
     }
 
+    @Test
+    void shouldReturnBadRequestWhenUpdateEmailIsInvalid() throws Exception {
+        String invalidJson = """
+            {
+                "email": "(&dLcj~Dfj0Dc9SWHiN\\\\;Mn"
+            }
+            """;
+
+        MockMultipartFile requestPart = new MockMultipartFile(
+                "request",
+                "",
+                MediaType.APPLICATION_JSON_VALUE,
+                invalidJson.getBytes(StandardCharsets.UTF_8)
+        );
+
+        mockMvc.perform(multipart("/api/stores/{storeId}", storeId)
+                        .file(requestPart)
+                        .principal(authentication)
+                        .with(request -> {
+                            request.setMethod("PATCH");
+                            return request;
+                        }))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(storeService);
+    }
+
     // DELETE
 
     @Test
@@ -363,5 +399,85 @@ public class StoreControllerTest {
                 .andExpect(content().string(""));
 
         verify(storeService).deleteStore(storeId, artisanId);
+    }
+
+    @Test
+    void shouldCreateStoreAndReturnCreatedResponseAsClient() throws Exception {
+        MockMultipartFile requestPart = new MockMultipartFile(
+                "request",
+                "",
+                MediaType.APPLICATION_JSON_VALUE,
+                validCreateStoreJson().getBytes(StandardCharsets.UTF_8)
+        );
+
+        MockMultipartFile image = new MockMultipartFile(
+                "image",
+                "store.png",
+                MediaType.IMAGE_PNG_VALUE,
+                new byte[]{1, 2, 3}
+        );
+
+        MockMultipartFile banner = new MockMultipartFile(
+                "banner",
+                "banner.png",
+                MediaType.IMAGE_PNG_VALUE,
+                new byte[]{4, 5, 6}
+        );
+
+        StorePublicResponse response = buildStoreResponse();
+
+        when(storeService.createStore(
+                eq(artisanId),
+                any(CreateStoreRequest.class),
+                any(MultipartFile.class),
+                any(MultipartFile.class)
+        )).thenReturn(response);
+
+        Jwt clientJwt = Jwt.withTokenValue("test-client-token")
+                .header("alg", "none")
+                .subject(artisanId.toString())
+                .build();
+
+        JwtAuthenticationToken clientAuthentication =
+                new JwtAuthenticationToken(
+                        clientJwt,
+                        List.of(new SimpleGrantedAuthority("ROLE_CLIENT"))
+                );
+
+        mockMvc.perform(multipart("/api/stores")
+                        .file(requestPart)
+                        .file(image)
+                        .file(banner)
+                        .principal(clientAuthentication))
+                .andExpect(status().isCreated())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.APPLICATION_JSON
+                ))
+                .andExpect(header().string(
+                        "Location",
+                        containsString(storeId.toString())
+                ));
+
+        verify(storeService).createStore(
+                eq(artisanId),
+                any(CreateStoreRequest.class),
+                any(MultipartFile.class),
+                any(MultipartFile.class)
+        );
+    }
+
+    @Test
+    void shouldListStoreCategories() {
+        StoreResponses.CategoryResponse category =
+                new StoreResponses.CategoryResponse(categoryId, "Artesanato");
+
+        when(storeService.getCategories()).thenReturn(List.of(category));
+
+        ResponseEntity<List<StoreResponses.CategoryResponse>> result =
+                new StoreController(storeService).getCategories();
+
+        assertEquals(HttpStatus.OK, result.getStatusCode());
+        assertEquals(categoryId, result.getBody().getFirst().id());
+        verify(storeService).getCategories();
     }
 }

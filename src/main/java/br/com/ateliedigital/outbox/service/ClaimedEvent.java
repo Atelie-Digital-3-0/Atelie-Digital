@@ -12,6 +12,7 @@ public record ClaimedEvent(
         String eventType,
         Map<String, Object> payload,
         int attempts,
-        int maxAttempts
+        int maxAttempts,
+        String traceContext
 ) {
 }

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Containers: console JSON (formato de LOGGING_STRUCTURED_FORMAT_CONSOLE, ex.: AtelieJsonLogFormatter) + appender OTEL.
+  Ativado por LOGGING_CONFIG=classpath:logback-structured.xml (Dockerfile).
+-->
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+    <include resource="org/springframework/boot/logging/logback/structured-console-appender.xml"/>
+    <include resource="logback/otel-appender.xml"/>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="OTEL"/>
+    </root>
+</configuration>

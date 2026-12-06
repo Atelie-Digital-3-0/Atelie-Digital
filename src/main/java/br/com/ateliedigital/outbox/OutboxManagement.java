@@ -17,12 +17,15 @@ public class OutboxManagement {
 
     private final OutboxEventRepository repository;
     private final ObjectMapper objectMapper;
+    private final OutboxTraceContext traceContext;
 
     public OutboxManagement(
             OutboxEventRepository repository,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            OutboxTraceContext traceContext) {
         this.repository = repository;
         this.objectMapper = objectMapper;
+        this.traceContext = traceContext;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -43,6 +46,8 @@ public class OutboxManagement {
         );
 
         event.setPayload(payloadMap);
+        // Contexto do trace em coluna propria: o payload segue intocado.
+        event.setTraceContext(traceContext.capture());
 
         repository.save(event);
     }

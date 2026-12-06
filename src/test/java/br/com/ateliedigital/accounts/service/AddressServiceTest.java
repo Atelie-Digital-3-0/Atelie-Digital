@@ -1,5 +1,6 @@
 package br.com.ateliedigital.accounts.service;
 
+import br.com.ateliedigital.accounts.audit.AccountAuditTrail;
 import br.com.ateliedigital.accounts.dto.AddressRequests.AddressRequest;
 import br.com.ateliedigital.accounts.dto.AddressResponses.AddressResponse;
 import br.com.ateliedigital.accounts.mapper.AddressMapper;
@@ -26,6 +27,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -37,6 +39,8 @@ class AddressServiceTest {
     private AccountService accountService;
     @Mock
     private AddressMapper mapper;
+    @Mock
+    private AccountAuditTrail auditTrail;
 
     @InjectMocks
     private AddressService service;
@@ -149,6 +153,8 @@ class AddressServiceTest {
         assertSame(response, result);
         assertFalse(currentMain.isMain());
         verify(addressRepository).flush();
+        verify(auditTrail).addressUpdated(any(), eq(currentMain));
+        verify(auditTrail).addressCreated(saved);
     }
 
     @Test
@@ -233,6 +239,8 @@ class AddressServiceTest {
         assertTrue(address.isMain());
         assertFalse(otherMain.isMain());
         verify(addressRepository).flush();
+        verify(auditTrail).addressUpdated(any(), eq(otherMain));
+        verify(auditTrail).addressUpdated(any(), eq(address));
     }
 
     @Test
@@ -328,6 +336,8 @@ class AddressServiceTest {
         verify(addressRepository).delete(address);
         verify(addressRepository).flush();
         assertTrue(next.isMain());
+        verify(auditTrail).addressDeleted(address);
+        verify(auditTrail).addressUpdated(any(), eq(next));
     }
 
     @Test

@@ -8,17 +8,16 @@ public final class CartResponses {
     private CartResponses() { }
 
     /**
-     * Situacao de um item frente ao catalogo no momento da consulta.
+     * Situacao de um item frente ao produto atual no momento da consulta.
      * <ul>
      *     <li>{@code AVAILABLE}: pode ser comprado pelo preco exibido;</li>
      *     <li>{@code PRICE_CHANGED}: pode ser comprado, mas o preco mudou desde que foi adicionado
      *     ({@code previous_unit_price} traz o preco antigo);</li>
-     *     <li>{@code INSUFFICIENT_STOCK}: o estoque atual e menor que a quantidade no carrinho (fora dos totais);</li>
-     *     <li>{@code UNVERIFIED}: o catalogo nao respondeu; exibido com o preco do snapshot.</li>
+     *     <li>{@code INSUFFICIENT_STOCK}: o estoque atual e menor que a quantidade no carrinho (fora dos totais).</li>
      * </ul>
      */
     public enum CartItemStatus {
-        AVAILABLE, PRICE_CHANGED, INSUFFICIENT_STOCK, UNVERIFIED;
+        AVAILABLE, PRICE_CHANGED, INSUFFICIENT_STOCK;
 
         public boolean purchasable() {
             return this != INSUFFICIENT_STOCK;
@@ -50,14 +49,12 @@ public final class CartResponses {
     /**
      * @param totalQuantity soma das quantidades dos itens compraveis
      * @param totalPrice    soma dos subtotais dos itens compraveis
-     * @param verified      {@code false} se algum item nao pode ser conferido no catalogo
      */
     public record CartResponse(
             List<CartItemResponse> items,
             int totalItems,
             int totalQuantity,
             BigDecimal totalPrice,
-            boolean verified,
             List<RemovedCartItem> removedItems
     ) { }
 }

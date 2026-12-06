@@ -3,6 +3,7 @@ package br.com.ateliedigital.accounts.integration.keycloak;
 import br.com.ateliedigital.exceptions.ResourceNotFoundException;
 import br.com.ateliedigital.exceptions.RuleConflit;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
@@ -93,7 +94,11 @@ public class KeycloakAdminClient {
                 .retrieve().toBodilessEntity();
     }
 
-    public void grantArtisanRole(UUID keycloakId) {
+    /**
+     * @return {@code true} se o papel foi concedido agora; {@code false} se nao havia o que conceder
+     * (o usuario ja o possui)
+     */
+    public boolean grantArtisanRole(UUID keycloakId) {
         String token = adminToken();
         // A service account do realm possui apenas manage-users/view-users (sem view-realm),
         // por isso o papel e obtido pelos papeis disponiveis do proprio usuario.
@@ -108,9 +113,33 @@ public class KeycloakAdminClient {
                 .filter(available -> ARTISAN_ROLE.equals(available.get("name")))
                 .findFirst();
         if (role.isEmpty()) {
-            return;
+            return false;
         }
         restClient.post()
+                .uri("/admin/realms/{realm}/users/{id}/role-mappings/realm", properties.realm(), keycloakId)
+                .headers(headers -> headers.setBearerAuth(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(List.of(role.get()))
+                .retrieve().toBodilessEntity();
+        return true;
+    }
+
+    public void revokeArtisanRole(UUID keycloakId) {
+        String token = adminToken();
+        List<Map<String, Object>> assignedRoles = restClient.get()
+                .uri("/admin/realms/{realm}/users/{id}/role-mappings/realm", properties.realm(), keycloakId)
+                .headers(headers -> headers.setBearerAuth(token))
+                .retrieve().body(new ParameterizedTypeReference<>() { });
+        if (assignedRoles == null) {
+            return;
+        }
+        var role = assignedRoles.stream()
+                .filter(assigned -> ARTISAN_ROLE.equals(assigned.get("name")))
+                .findFirst();
+        if (role.isEmpty()) {
+            return;
+        }
+        restClient.method(HttpMethod.DELETE)
                 .uri("/admin/realms/{realm}/users/{id}/role-mappings/realm", properties.realm(), keycloakId)
                 .headers(headers -> headers.setBearerAuth(token))
                 .contentType(MediaType.APPLICATION_JSON)

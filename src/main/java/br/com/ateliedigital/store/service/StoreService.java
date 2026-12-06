@@ -1,6 +1,7 @@
 package br.com.ateliedigital.store.service;
 
 import br.com.ateliedigital.exceptions.ResourceNotFoundException;
+import br.com.ateliedigital.store.audit.StoreAuditTrail;
 import br.com.ateliedigital.store.dto.requests.StoreRequests;
 import br.com.ateliedigital.store.dto.responses.StoreResponses;
 import br.com.ateliedigital.store.event.StoreCreatedHandler;
@@ -25,6 +26,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -39,6 +41,7 @@ public class StoreService {
     private final StoreAddressMapper addressMapper;
     private final StoreAddressService addressService;
     private final OutboxManagement outboxManagement;
+    private final StoreAuditTrail auditTrail;
 
     public StoreService(
             StoreRepository storeRepository,
@@ -47,7 +50,8 @@ public class StoreService {
             StoreAddressMapper addressMapper,
             StoreAddressService addressService,
             OutboxManagement outboxManagement,
-            StorageService storageService
+            StorageService storageService,
+            StoreAuditTrail auditTrail
 
     ) {
         this.storeRepository = storeRepository;
@@ -57,6 +61,7 @@ public class StoreService {
         this.addressService = addressService;
         this.outboxManagement = outboxManagement;
         this.storageService = storageService;
+        this.auditTrail = auditTrail;
     }
 
 
@@ -93,6 +98,8 @@ public class StoreService {
                         address.getZipCode()
                 )
         );
+
+        addressService.applyZipCodeLookup(address);
 
         // Persiste primeiro para obter o UUID da loja.
         StoreModel savedStore = storeRepository.save(store);
@@ -144,7 +151,12 @@ public class StoreService {
     public StoreResponses.StorePublicResponse getStoreById(UUID storeId) {
         StoreModel store = findActiveStore(storeId);
 
-        return storeMapper.toResponse(store);
+        return toPublicResponse(store);
+    }
+    @Transactional(readOnly = true)
+    public void validateStoreOwnership(UUID storeId, UUID artisanId) {
+        StoreModel store = findActiveStore(storeId);
+        validateOwnership(store, artisanId);
     }
 
     @Transactional(readOnly = true)
@@ -155,7 +167,7 @@ public class StoreService {
                         new ResourceNotFoundException("Store not found")
                 );
 
-        return storeMapper.toResponse(store);
+        return toPublicResponse(store);
     }
 
     @Transactional
@@ -180,6 +192,8 @@ public class StoreService {
                 );
             }
 
+            Map<String, String> before = auditTrail.snapshot(address);
+
             addressMapper.updateEntity(request.address(), address);
 
             if (request.address().zipCode() != null) {
@@ -189,6 +203,8 @@ public class StoreService {
                         )
                 );
             }
+
+            auditTrail.addressUpdated(before, address);
         }
 
         String storePrefix = "stores/" + store.getId();
@@ -236,6 +252,12 @@ public class StoreService {
 
         storeRepository.save(store);
     }
+
+    @Transactional(readOnly = true)
+    public void validateActiveStore(UUID storeId) {
+        findActiveStore(storeId);
+    }
+
 
     private StoreModel findActiveStore(UUID storeId) {
         return storeRepository.findByIdAndDeletedAtIsNull(storeId)
@@ -329,6 +351,16 @@ public class StoreService {
                     }
                 }
         );
+    }
+    @Transactional(readOnly = true)
+    public List<StoreResponses.CategoryResponse> getCategories() {
+        return categoryRepository.findAllByOrderByNameAsc()
+                .stream()
+                .map(category -> new StoreResponses.CategoryResponse(
+                        category.getId(),
+                        category.getName()
+                ))
+                .toList();
     }
 
 }
