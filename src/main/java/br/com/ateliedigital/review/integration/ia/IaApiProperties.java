@@ -12,8 +12,10 @@ import java.time.Duration;
  * @param connectTimeout tempo maximo para abrir a conexao
  * @param readTimeout    tempo maximo de espera pela resposta; maior que o padrao da aplicacao porque a IA chama
  *                       o catalogo e um LLM (OpenRouter) antes de responder
+ * @param summaryTtl     tempo de validade do resumo salvo em banco antes de ser regerado
  */
 @ConfigurationProperties(prefix = "atelie.ia")
 public record IaApiProperties(@DefaultValue("http://localhost:8002/api/v1") String baseUrl,
                               @DefaultValue("2s") Duration connectTimeout,
-                              @DefaultValue("60s") Duration readTimeout) { }
+                              @DefaultValue("60s") Duration readTimeout,
+                              @DefaultValue("24h") Duration summaryTtl) { }

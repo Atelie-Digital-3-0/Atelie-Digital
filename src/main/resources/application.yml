@@ -234,6 +234,7 @@ atelie:
     connect-timeout: 2s
     # Catalogo + LLM: bem acima do atelie.http.read-timeout das outras integracoes.
     read-timeout: ${IA_API_READ_TIMEOUT:60s}
+    summary-ttl: ${IA_SUMMARY_TTL:24h}
   events:
     resubmit-interval: 1m
     resubmit-min-age: 1m
