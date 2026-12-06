@@ -3,6 +3,7 @@ package br.com.ateliedigital.product;
 import br.com.ateliedigital.exceptions.ResourceNotFoundException;
 import br.com.ateliedigital.product.model.ProductModel;
 import br.com.ateliedigital.product.model.ProductVariationModel;
+import br.com.ateliedigital.product.repository.ProductRepository;
 import br.com.ateliedigital.product.repository.ProductVariationRepository;
 import br.com.ateliedigital.store.StoreManagement;
 import org.junit.jupiter.api.DisplayName;
@@ -15,6 +16,8 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -24,9 +27,10 @@ import static org.mockito.Mockito.times;
 
 class ProductManagementTest {
 
+    private final ProductRepository productRepository = mock(ProductRepository.class);
     private final ProductVariationRepository repository = mock(ProductVariationRepository.class);
     private final StoreManagement storeManagement = mock(StoreManagement.class);
-    private final ProductManagement management = new ProductManagement(repository, storeManagement);
+    private final ProductManagement management = new ProductManagement(productRepository, repository, storeManagement);
 
     private final UUID variationId = UUID.randomUUID();
     private final UUID productId = UUID.randomUUID();
@@ -104,5 +108,42 @@ class ProductManagementTest {
     void emptyBatch() {
         assertThat(management.findAvailableVariations(List.of())).isEmpty();
         verifyNoInteractions(repository, storeManagement);
+    }
+
+    @Test
+    @DisplayName("Valida produto ativo pertencente a loja ativa")
+    void validateActiveProductSucceeds() {
+        ProductModel product = new ProductModel();
+        product.setId(productId);
+        product.setStoreId(storeId);
+        when(productRepository.findActiveById(productId)).thenReturn(Optional.of(product));
+
+        assertThatCode(() -> management.validateActiveProduct(productId)).doesNotThrowAnyException();
+        verify(storeManagement).validateActiveStore(storeId);
+    }
+
+    @Test
+    @DisplayName("Produto inexistente ou excluido lanca ResourceNotFoundException")
+    void validateActiveProductMissing() {
+        when(productRepository.findActiveById(productId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> management.validateActiveProduct(productId))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Product not found");
+        verifyNoInteractions(storeManagement);
+    }
+
+    @Test
+    @DisplayName("Produto de loja inativa lanca ResourceNotFoundException como Product not found")
+    void validateActiveProductInactiveStore() {
+        ProductModel product = new ProductModel();
+        product.setId(productId);
+        product.setStoreId(storeId);
+        when(productRepository.findActiveById(productId)).thenReturn(Optional.of(product));
+        doThrow(new ResourceNotFoundException("Store not found")).when(storeManagement).validateActiveStore(storeId);
+
+        assertThatThrownBy(() -> management.validateActiveProduct(productId))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Product not found");
     }
 }
