@@ -60,7 +60,8 @@ spring:
       classpath:db/migration/orders, 
       classpath:db/migration/store,
       classpath:db/migration/integration,
-      classpath:db/migration/audit
+      classpath:db/migration/audit,
+      classpath:db/callback
   autoconfigure:
     exclude: org.springframework.modulith.events.amqp.RabbitEventExternalizerConfiguration
   rabbitmq:
