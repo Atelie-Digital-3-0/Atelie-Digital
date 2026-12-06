@@ -2,14 +2,18 @@ package br.com.ateliedigital.review.integration.ia;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import br.com.ateliedigital.exceptions.ResourceNotFoundException;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.util.UUID;
+
 /**
  * Cliente HTTP da atelie-ia-api ({@code GET {base-url}/ia/reviews/summary/?product_id={id}}), que busca as avaliacoes
- * do produto no catalogo e devolve um resumo gerado por LLM no formato {@code {"content": "..."}}.
+ * do produto no monolito ({@code GET /api/reviews/{productId}}) e devolve um resumo gerado por LLM no formato {@code {"content": "..."}}.
  */
 @Component
 public class ReviewSummaryClient {
@@ -21,13 +25,15 @@ public class ReviewSummaryClient {
         this.restClient = restClient;
     }
 
-    public String summarize(long productId) {
+    public String summarize(UUID productId) {
         SummaryPayload payload;
         try {
             payload = restClient.get()
                     .uri(uri -> uri.path("/ia/reviews/summary/").queryParam("product_id", productId).build())
                     .retrieve()
                     .body(SummaryPayload.class);
+        } catch (HttpClientErrorException.NotFound exception) {
+            throw new ResourceNotFoundException("Product not found");
         } catch (RestClientException exception) {
             log.warn("Falha ao gerar o resumo das avaliacoes do produto {}: {}", productId, exception.toString());
             throw new ReviewSummaryUnavailableException(exception);
