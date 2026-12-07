@@ -108,6 +108,19 @@ public class WithdrawalServiceImpl implements WithdrawalService {
         var account = accounts.findByStoreId(storeId).orElseThrow(() -> new ResourceNotFoundException("Subaccount not found"));
         return withdrawals.findBySubAccountIdOrderByCreatedAtDesc(account.id(), pageable).map(WithdrawalServiceImpl::view);
     }
+    @Override public Balance balance(UUID storeId, UUID ownerId) {
+        ownership.requireOwner(storeId, ownerId);
+        var account = accounts.findByStoreId(storeId).orElseThrow(() -> new ResourceNotFoundException("Subaccount not found"));
+        if (account.status() != SubAccount.Status.ACTIVE) throw new RuleConflit("Subaccount is not active");
+        var remote = subAccountGateway.get(account.providerExternalId());
+        if (!account.providerExternalId().equals(remote.providerId())
+                || !storeId.toString().equals(remote.externalId())) {
+            throw new RuleConflit("Subaccount owner mismatch");
+        }
+        long reserved = withdrawals.reservedAmount(account.id());
+        return new Balance(Math.max(0, remote.availableBalance() - reserved), remote.blockedBalance(), reserved,
+                remote.development());
+    }
     private View replay(UUID storeId, Withdrawal withdrawal, long amount) {
         var account = accounts.findByStoreId(storeId).orElseThrow(() -> new ResourceNotFoundException("Subaccount not found"));
         if (!withdrawal.subAccountId().equals(account.id()) || withdrawal.amount() != amount)

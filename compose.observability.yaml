@@ -3,7 +3,7 @@
 #
 # Pre-requisito: stack de observabilidade no ar (cria a rede externa atelie-observability-net).
 # Infra com metricas:      docker compose -f compose.yaml -f compose.observability.yaml up -d
-# + atelie-core em docker: docker compose -f compose.yaml -f compose.observability.yaml --profile app up -d --build
+# + atelie-core em docker: docker compose -f compose.yaml -f compose.observability.yaml up -d --build
 #
 # Contrato: docs/observability-agent-spec.md. Nenhuma porta de metricas/gestao e publicada no host.
 
@@ -49,23 +49,12 @@ services:
   minio:
     networks: [default, atelie-observability]
 
+  nginx:
+    networks: [default, atelie-observability]
+
   # atelie-core em container: o Prometheus encontra cada replica pelo DNS "atelie-core" (:8081/actuator/prometheus).
   atelie-core:
-    profiles: [ "app" ]
-    build: .
-    env_file: .env
     environment:
-      # Dependencias pelos nomes de servico (o .env aponta para localhost, usado pela IDE)
-      DATABASE_URL: jdbc:postgresql://postgres:5432/${DATABASE_NAME:-atelie}
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      RABBITMQ_HOST: rabbitmq
-      RABBITMQ_PORT: 5672
-      MINIO_ENDPOINT_URL: http://minio:9000
-      KEYCLOAK_BASE_URL: http://keycloak:8080
-      # O issuer dos tokens continua http://localhost:8180 (o navegador fala com essa URL); as chaves vem pela rede interna
-      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/${KEYCLOAK_REALM:-atelie}/protocol/openid-connect/certs
-      SPRING_DOCKER_COMPOSE_ENABLED: "false"
       # Observabilidade (spec secao 3)
       DEPLOYMENT_ENVIRONMENT: dev
       OTEL_SERVICE_NAME: atelie-core
@@ -81,24 +70,7 @@ services:
       PYROSCOPE_APPLICATION_NAME: atelie-core
       PYROSCOPE_SERVER_ADDRESS: http://pyroscope:4040
       PYROSCOPE_LABELS: service.namespace=atelie-digital,deployment.environment=dev
-    ports:
-      # Apenas a API; a porta de gestao 8081 fica so na rede interna
-      - "127.0.0.1:${ATELIE_CORE_PORT:-8080}:8080"
     networks:
       default:
       atelie-observability:
         aliases: [ atelie-core ]
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-    healthcheck:
-      # bash (a imagem nao tem curl/wget): /dev/tcp nao existe no sh
-      test: [ "CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8081 && printf 'GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200' <&3" ]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-      start_period: 60s

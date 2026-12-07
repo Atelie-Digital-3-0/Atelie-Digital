@@ -314,7 +314,7 @@ class AccountControllerTest {
         AddressResponse address = new AddressResponse(UUID.randomUUID(), "13000000", "Rua A", "20", "Apto 1",
                 "Bairro", "Campinas", "SP", true);
         return new AccountResponse(UUID.randomUUID(), UUID.randomUUID(), "Maria", "Silva", "11999999999",
-                LocalDate.of(1990, 5, 20), VALID_CPF, "maria@example.com", "bio", List.of(address));
+                LocalDate.of(1990, 5, 20), VALID_CPF, "maria@example.com", "bio", List.of(address), null);
     }
 
     private static String createJson(String cpf, String dateOfBirth) {

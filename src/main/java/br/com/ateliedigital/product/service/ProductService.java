@@ -304,6 +304,27 @@ public class ProductService {
         return toResponse(savedProduct);
     }
 
+    @Transactional
+    public ProductResponses.ProductResponse addVariation(
+            UUID artisanId, UUID productId,
+            ProductRequests.ProductVariationRequest request,
+            List<MultipartFile> images
+    ) {
+        ProductModel product = findActiveProduct(productId);
+        validateProductOwnership(product, artisanId);
+        validateSku(request.sku());
+        if (Boolean.TRUE.equals(request.primary())) {
+            removePrimaryFromOtherVariations(product, null);
+        }
+        ProductVariationModel variation = variationMapper.toEntity(request);
+        variation.setProduct(product);
+        variation = variationRepository.saveAndFlush(variation);
+        if (images != null && !images.isEmpty()) {
+            addImages(artisanId, productId, variation.getId(), images);
+        }
+        return toResponse(product);
+    }
+
     /**
      * Updates an existing product variation.
      */

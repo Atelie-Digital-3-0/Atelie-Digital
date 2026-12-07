@@ -4,6 +4,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.util.UUID;
 
 public final class ReviewRequests {
 
@@ -17,8 +18,12 @@ public final class ReviewRequests {
             Integer rating,
 
             @Size(max = 500, message = "Comment must have at most 500 characters")
-            String comment
+            String comment,
+            UUID variationId
     ) {
+        public CreateReviewRequest(Integer rating, String comment) {
+            this(rating, comment, null);
+        }
     }
 
     public static final class UpdateReviewRequest {

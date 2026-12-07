@@ -172,6 +172,18 @@ public class ProductController {
         );
     }
 
+    @PostMapping(value = "/products/{productId}/variations", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('ARTISAN')")
+    public ResponseEntity<ProductResponses.ProductResponse> addVariation(
+            JwtAuthenticationToken authentication,
+            @PathVariable UUID productId,
+            @Valid @RequestPart("request") ProductRequests.ProductVariationRequest request,
+            @RequestPart(value = "images", required = false) List<MultipartFile> images
+    ) {
+        return ResponseEntity.ok(productService.addVariation(
+                AccountManagement.keycloakId(authentication), productId, request, images));
+    }
+
     @DeleteMapping("/products/{productId}")
     @PreAuthorize("hasRole('ARTISAN')")
     @Operation(

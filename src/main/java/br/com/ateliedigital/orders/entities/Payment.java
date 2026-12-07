@@ -82,6 +82,10 @@ public class Payment {
             nextReconcileAt = expiresAt;
         }
     }
+    public void scheduleReconciliation(Instant nextCheck) {
+        if (status != PaymentStatus.PENDING || nextCheck == null) return;
+        nextReconcileAt = nextCheck.isAfter(expiresAt) ? expiresAt : nextCheck;
+    }
     /** Requires authenticated, correlated provider evidence; caller applies checkout/stock changes atomically. */
     public void confirm(long observedAmount, long fee, Instant at) {
         confirm(observedAmount, Long.valueOf(fee), at);

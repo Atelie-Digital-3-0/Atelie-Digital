@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Map;
+import java.util.UUID;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
@@ -90,11 +91,7 @@ public class PaymentWebhookIngestionImpl implements PaymentWebhookIngestion {
         var payment = payments.findByProviderExternalId(externalId);
         if (payment.isEmpty()) return; // Response to PIX creation may not yet have been committed.
         if (payment.get().amount() != cents) throw new IllegalStateException("Webhook amount mismatch");
-        if (settlement.reconcile(payment.get().id()) == PaymentStatus.PAID) {
-            settlement.recordTrustedFee(payment.get().id(), cents, fee);
-            stored.processed(clock.instant());
-            events.save(stored);
-        }
+        process(stored, payment.get());
     }
 
     private void verify(byte[] rawBody, String secret, String signature) {
@@ -119,6 +116,26 @@ public class PaymentWebhookIngestionImpl implements PaymentWebhookIngestion {
         }
     }
 
+    @Override public int recoverForPayment(UUID paymentId) {
+        if (paymentId == null) throw new IllegalArgumentException("Payment required");
+        var payment = payments.findById(paymentId).orElseThrow();
+        if (payment.providerExternalId() == null) return 0;
+        int processed = 0;
+        for (var event : events.findByPaymentExternalIdAndProcessedAtIsNullOrderByReceivedAtAsc(payment.providerExternalId())) {
+            if (event.amount() != null && event.fee() != null && event.amount() == payment.amount()
+                    && process(event, payment)) processed++;
+        }
+        return processed;
+    }
+
+    private boolean process(WebhookEvent event, br.com.ateliedigital.orders.entities.Payment payment) {
+        if (settlement.confirmFromWebhook(payment.id(), event.paymentExternalId(), event.amount(), event.fee()) != PaymentStatus.PAID)
+            return false;
+        event.processed(clock.instant());
+        events.save(event);
+        return true;
+    }
+
     @Override public int recoverPending(int limit) {
         if (limit < 1 || limit > 100) throw new IllegalArgumentException("Invalid recovery batch size");
         int processed = 0;
@@ -126,12 +143,7 @@ public class PaymentWebhookIngestionImpl implements PaymentWebhookIngestion {
             if (event.amount() == null || event.fee() == null) continue;
             var payment = payments.findByProviderExternalId(event.paymentExternalId());
             if (payment.isEmpty() || payment.get().amount() != event.amount()) continue;
-            if (settlement.reconcile(payment.get().id()) == PaymentStatus.PAID) {
-                settlement.recordTrustedFee(payment.get().id(), event.amount(), event.fee());
-                event.processed(clock.instant());
-                events.save(event);
-                processed++;
-            }
+            if (process(event, payment.get())) processed++;
         }
         return processed;
     }

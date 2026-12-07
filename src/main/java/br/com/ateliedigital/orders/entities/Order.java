@@ -30,6 +30,8 @@ public class Order {
     public OrderStatus status() { return status; }
     public long commissionAmount() { return commissionAmount; }
     public Checkout checkout() { return checkout; }
+    public String originSnapshot() { return originSnapshot; }
+    public String deliveryAddressSnapshot() { return deliveryAddressSnapshot; }
     public void markPaid() { transition(OrderStatus.PENDING, OrderStatus.PAID); }
     public void markProcessing() { transition(OrderStatus.PAID, OrderStatus.PROCESSING); }
     public void markShipped() { transition(OrderStatus.PROCESSING, OrderStatus.SHIPPED); }

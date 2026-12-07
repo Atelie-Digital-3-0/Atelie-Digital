@@ -11,6 +11,10 @@ import br.com.ateliedigital.accounts.mapper.AddressMapper;
 import br.com.ateliedigital.accounts.model.Account;
 import br.com.ateliedigital.accounts.model.Address;
 import br.com.ateliedigital.accounts.repository.AccountRepository;
+import br.com.ateliedigital.outbox.OutboxManagement;
+import br.com.ateliedigital.storage.event.StorageObjectDeletionHandler;
+import br.com.ateliedigital.storage.event.StorageObjectDeletionPayload;
+import br.com.ateliedigital.storage.service.StorageService;
 import br.com.ateliedigital.exceptions.ResourceNotFoundException;
 import br.com.ateliedigital.exceptions.RuleConflit;
 import org.slf4j.Logger;
@@ -21,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.IdentityHashMap;
@@ -37,18 +42,24 @@ public class AccountService {
     private final AccountAuditTrail auditTrail;
     private final AccountMapper mapper;
     private final AddressMapper addressMapper;
+    private final StorageService storageService;
+    private final OutboxManagement outboxManagement;
 
     public AccountService(
             AccountRepository accountRepository,
             KeycloakAdminClient keycloakAdminClient,
             AccountAuditTrail auditTrail,
             AccountMapper mapper,
-            AddressMapper addressMapper) {
+            AddressMapper addressMapper,
+            StorageService storageService,
+            OutboxManagement outboxManagement) {
         this.accountRepository = accountRepository;
         this.keycloakAdminClient = keycloakAdminClient;
         this.auditTrail = auditTrail;
         this.mapper = mapper;
         this.addressMapper = addressMapper;
+        this.storageService = storageService;
+        this.outboxManagement = outboxManagement;
     }
 
     @Transactional
@@ -75,7 +86,7 @@ public class AccountService {
         // Cobre as falhas posteriores, inclusive no commit (inclusive na gravacao da outbox).
         onRollback(() -> keycloakAdminClient.deleteUser(keycloakId));
 
-        return mapper.toResponse(saved);
+        return response(saved);
     }
 
     @Transactional(readOnly = true)
@@ -91,7 +102,7 @@ public class AccountService {
 
     @Transactional(readOnly = true)
     public AccountResponse getCurrentResponse(JwtAuthenticationToken authentication) {
-        return mapper.toResponse(getCurrent(authentication));
+        return response(getCurrent(authentication));
     }
 
     @Transactional
@@ -121,7 +132,7 @@ public class AccountService {
             onRollback(() -> keycloakAdminClient.updateEmail(keycloakId, oldEmail));
         }
 
-        return mapper.toResponse(saved);
+        return response(saved);
     }
 
     /**
@@ -178,7 +189,45 @@ public class AccountService {
             }
         }
 
-        return mapper.toResponse(saved);
+        return response(saved);
+    }
+
+    @Transactional
+    public AccountResponse uploadProfileImage(JwtAuthenticationToken authentication, MultipartFile image) {
+        Account account = getCurrent(authentication);
+        String newKey = storageService.upload(image, "accounts/" + account.getId() + "/profile");
+        onRollback(() -> storageService.delete(newKey));
+        String oldKey = account.getProfileImage();
+        account.setProfileImage(newKey);
+        accountRepository.saveAndFlush(account);
+        enqueueImageDeletion(oldKey, account.getId());
+        return response(account);
+    }
+
+    @Transactional
+    public AccountResponse removeProfileImage(JwtAuthenticationToken authentication) {
+        Account account = getCurrent(authentication);
+        String oldKey = account.getProfileImage();
+        if (oldKey == null) return response(account);
+        account.setProfileImage(null);
+        accountRepository.saveAndFlush(account);
+        enqueueImageDeletion(oldKey, account.getId());
+        return response(account);
+    }
+
+    private void enqueueImageDeletion(String key, UUID accountId) {
+        if (key != null && !key.isBlank()) {
+            outboxManagement.enqueue("ACCOUNT", accountId, StorageObjectDeletionHandler.EVENT_TYPE,
+                    new StorageObjectDeletionPayload(key));
+        }
+    }
+
+    private AccountResponse response(Account account) {
+        AccountResponse base = mapper.toResponse(account);
+        if (account.getProfileImage() == null) return base;
+        return new AccountResponse(base.id(), base.keycloakId(), base.firstName(), base.lastName(),
+                base.cellphone(), base.dateOfBirth(), base.cpf(), base.email(), base.bio(),
+                base.addresses(), storageService.getPublicUrl(account.getProfileImage()));
     }
 
     /**

@@ -105,7 +105,7 @@ class OrderPaymentAuditIntegrationTest extends PostgresIntegrationTest {
     private PaymentSettlementServiceImpl settlement(Fixture f, long secondsAfterStart) {
         return new PaymentSettlementServiceImpl(checkouts, payments, em, f.gateway(), f.stock(),
                 new TransactionTemplate(manager), Clock.fixed(now.plusSeconds(secondsAfterStart), ZoneOffset.UTC),
-                orderAudit, paymentAudit);
+                orderAudit, paymentAudit, mock(br.com.ateliedigital.orders.services.PaymentStatusEvents.class));
     }
 
     private void pixCreated(Fixture f, String externalId) {

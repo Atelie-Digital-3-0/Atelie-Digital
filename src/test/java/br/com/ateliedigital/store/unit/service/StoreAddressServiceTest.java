@@ -30,43 +30,23 @@ public class StoreAddressServiceTest {
 
     @Test
     void shouldReturnFormattedZipCodeWhenZipCodeExists() {
-        when(viaCepClient.find("59900000"))
-                .thenReturn(new ViaCepStoreResponse(
-                        "59900-000", "Rua Principal", "",
-                        "Centro", "Pau dos Ferros", "RN", false
-                ));
-
         String result = addressService.validateAndFormatZipCode("59900000");
 
         assertEquals("59900-000", result);
-        verify(viaCepClient).find("59900000");
+        verifyNoInteractions(viaCepClient);
     }
 
     @Test
     void shouldNormalizeZipCodeBeforeLookup() {
-        when(viaCepClient.find("59900000"))
-                .thenReturn(new ViaCepStoreResponse(
-                        "59900-000", "Rua Principal", "",
-                        "Centro", "Pau dos Ferros", "RN", false
-                ));
-
         String result = addressService.validateAndFormatZipCode("59900-000");
 
         assertEquals("59900-000", result);
-        verify(viaCepClient).find("59900000");
+        verifyNoInteractions(viaCepClient);
     }
 
     @Test
-    void shouldThrowExceptionWhenZipCodeDoesNotExist() {
-        when(viaCepClient.find("00000000"))
-                .thenReturn(new ViaCepStoreResponse(
-                        null, null, null, null, null, null, true
-                ));
-
-        assertThrows(
-                VioletedRule.class,
-                () -> addressService.validateAndFormatZipCode("00000000")
-        );
+    void shouldAcceptManualAddressWhenZipCodeDoesNotExist() {
+        assertEquals("00000-000", addressService.validateAndFormatZipCode("00000000"));
     }
 
     @Test
@@ -91,12 +71,10 @@ public class StoreAddressServiceTest {
 
     @Test
     void shouldAcceptFormattedZipCodeWhenViaCepIsUnavailable() {
-        when(viaCepClient.find("59900000"))
-                .thenThrow(new ZipCodeLookupException("Connection refused"));
-
         String result = addressService.validateAndFormatZipCode("59900000");
 
         assertEquals("59900-000", result);
+        verifyNoInteractions(viaCepClient);
     }
 
     @Test
@@ -229,6 +207,24 @@ public class StoreAddressServiceTest {
                 () -> assertEquals("RN", address.getState()),
                 () -> assertEquals("Casa", address.getComplement())
         );
+    }
+
+    @Test
+    void shouldPreserveSubmittedAddressWhenZipCodeDoesNotExist() {
+        when(viaCepClient.find("00000000"))
+                .thenReturn(new ViaCepStoreResponse(null, null, null, null, null, null, true));
+        AddressModel address = new AddressModel();
+        address.setZipCode("00000-000");
+        address.setStreet("Rua Informada");
+        address.setNumber("100");
+        address.setNeighborhood("Centro");
+        address.setCity("Natal");
+        address.setState("RN");
+
+        addressService.applyZipCodeLookup(address);
+
+        assertEquals("Rua Informada", address.getStreet());
+        assertEquals("Natal", address.getCity());
     }
 
     @Test

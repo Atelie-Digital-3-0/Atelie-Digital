@@ -11,6 +11,9 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.*;
 import java.util.UUID;
+import java.time.Duration;
+import java.time.Instant;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -29,6 +32,12 @@ public class WithdrawalController {
     public ResponseEntity<WithdrawalService.View> request(@PathVariable UUID storeId,
             @RequestHeader("Idempotency-Key") String key, @Valid @RequestBody Request body,
             JwtAuthenticationToken authentication) {
+        Instant authenticatedAt = authentication.getToken().getClaimAsInstant("auth_time");
+        Instant now = Instant.now();
+        if (authenticatedAt == null || authenticatedAt.isAfter(now.plusSeconds(30))
+                || Duration.between(authenticatedAt, now).toMinutes() >= 2) {
+            throw new AccessDeniedException("Recent authentication required for withdrawal");
+        }
         var result = service.request(storeId, AccountService.keycloakId(authentication), key, body.amount());
         return ResponseEntity.status(result.status() == br.com.ateliedigital.accounts.model.Withdrawal.Status.UNKNOWN
                 || result.status() == br.com.ateliedigital.accounts.model.Withdrawal.Status.REQUESTED
@@ -40,5 +49,10 @@ public class WithdrawalController {
     public Page<WithdrawalService.View> list(@PathVariable UUID storeId, JwtAuthenticationToken authentication,
                                               @PageableDefault(size = 20) Pageable pageable) {
         return service.list(storeId, AccountService.keycloakId(authentication), pageable);
+    }
+    @GetMapping("/balance")
+    @Operation(summary = "Consultar saldo disponível para saque da própria loja")
+    public WithdrawalService.Balance balance(@PathVariable UUID storeId, JwtAuthenticationToken authentication) {
+        return service.balance(storeId, AccountService.keycloakId(authentication));
     }
 }

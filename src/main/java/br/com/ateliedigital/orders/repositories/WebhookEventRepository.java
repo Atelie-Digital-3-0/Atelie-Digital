@@ -9,5 +9,6 @@ import org.springframework.data.domain.Pageable;
 
 public interface WebhookEventRepository extends JpaRepository<WebhookEvent, UUID> {
     Optional<WebhookEvent> findByEventId(String eventId);
+    List<WebhookEvent> findByPaymentExternalIdAndProcessedAtIsNullOrderByReceivedAtAsc(String paymentExternalId);
     List<WebhookEvent> findByProcessedAtIsNullOrderByReceivedAtAsc(Pageable pageable);
 }

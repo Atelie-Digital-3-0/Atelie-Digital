@@ -34,11 +34,16 @@ public record CheckoutRequest(UUID addressId, List<Item> items, List<ShippingSel
             quantities.merge(new Key(item.productId(), item.skuId()), item.quantity(), Math::addExact);
         }
         var stores = new HashSet<UUID>();
+        String sharedService = null;
         for (var selection : shippingSelections) {
             if (selection == null || selection.storeId() == null || !stores.add(selection.storeId())
                     || selection.quoteId() == null || selection.serviceId() == null
                     || selection.serviceId().isBlank() || selection.serviceId().length() > 128) {
                 throw new IllegalArgumentException("Invalid or duplicate shipping selection");
+            }
+            if (sharedService == null) sharedService = selection.serviceId();
+            else if (!sharedService.equals(selection.serviceId())) {
+                throw new IllegalArgumentException("One shipping service must cover all stores");
             }
         }
         var sortedItems = quantities.entrySet().stream()

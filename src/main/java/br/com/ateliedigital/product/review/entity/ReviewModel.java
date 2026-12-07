@@ -51,6 +51,12 @@ public class ReviewModel {
     @Column(columnDefinition = "TEXT")
     private String comment;
 
+    @Column(name = "variation_id")
+    private UUID variationId;
+
+    @Column(name = "variant_name", length = 200)
+    private String variantName;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

@@ -12,8 +12,10 @@ import org.springframework.data.domain.Pageable;
 
 public interface OrderRepository extends JpaRepository<Order, UUID> {
     List<Order> findByCheckoutId(UUID checkoutId);
+    List<Order> findByCheckoutIdIn(List<UUID> checkoutIds);
     Page<Order> findByCheckoutCustomerId(UUID customerId, Pageable pageable);
     Page<Order> findByStoreId(UUID storeId, Pageable pageable);
+    Page<Order> findByStoreIdAndStatus(UUID storeId, br.com.ateliedigital.orders.enums.OrderStatus status, Pageable pageable);
     Optional<Order> findByIdAndCheckoutCustomerId(UUID id, UUID customerId);
     Optional<Order> findByIdAndStoreId(UUID id, UUID storeId);
 

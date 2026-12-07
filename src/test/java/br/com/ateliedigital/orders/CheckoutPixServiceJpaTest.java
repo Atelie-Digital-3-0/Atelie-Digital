@@ -146,7 +146,8 @@ class CheckoutPixServiceJpaTest extends PostgresIntegrationTest {
         f.pix().issue(draft);
         when(f.gateway().get("pix_paid")).thenReturn(new PaymentGateway.Observation("pix_paid", "PAID", now.plusSeconds(900)));
         var settlement = new PaymentSettlementServiceImpl(checkouts, payments, em, f.gateway(), f.stock(),
-                new TransactionTemplate(manager), Clock.fixed(now.plusSeconds(20), ZoneOffset.UTC), orderAudit, paymentAudit);
+                new TransactionTemplate(manager), Clock.fixed(now.plusSeconds(20), ZoneOffset.UTC), orderAudit, paymentAudit,
+                mock(br.com.ateliedigital.orders.services.PaymentStatusEvents.class));
         assertEquals(PaymentStatus.PAID, settlement.reconcile(draft.paymentId()));
         assertEquals(PaymentStatus.PAID, settlement.reconcile(draft.paymentId()));
         assertEquals(4, f.stock().find(TestProductsAdapter.PRODUCT_A, null).available());
@@ -162,6 +163,27 @@ class CheckoutPixServiceJpaTest extends PostgresIntegrationTest {
         assertThrows(RuleConflit.class, () -> cancellation.request(f.customer(), draft.checkoutId()));
     }
 
+    @Test void signedWebhookEvidenceConfirmsWithoutCheckingProviderAgain() {
+        var f = fixture();
+        var draft = f.drafts().create(f.customer(), "webhook-paid", f.request());
+        when(f.gateway().create(any())).thenReturn(new PaymentGateway.Pix("pix_webhook", 10_500,
+                "PENDING", now.plusSeconds(900), "PIX", null, null, true));
+        f.pix().issue(draft);
+        var notifications = mock(br.com.ateliedigital.orders.services.PaymentStatusEvents.class);
+        var settlement = new PaymentSettlementServiceImpl(checkouts, payments, em, f.gateway(), f.stock(),
+                new TransactionTemplate(manager), Clock.fixed(now.plusSeconds(20), ZoneOffset.UTC), orderAudit, paymentAudit,
+                notifications);
+
+        assertEquals(PaymentStatus.PAID, settlement.confirmFromWebhook(draft.paymentId(), "pix_webhook", 10_500, 80));
+        assertEquals(PaymentStatus.PAID, settlement.confirmFromWebhook(draft.paymentId(), "pix_webhook", 10_500, 80));
+        verify(f.gateway(), never()).get(any());
+        assertEquals("PAID", jdbc.queryForObject("select status from orders.checkouts where id=?",
+                String.class, draft.checkoutId()));
+        assertEquals("PAID", jdbc.queryForObject("select status from orders.orders where checkout_id=?",
+                String.class, draft.checkoutId()));
+        verify(notifications, times(2)).publish(draft.checkoutId(), PaymentStatus.PAID);
+    }
+
     @Test void onlyRemoteExpiryCancelsAndReleasesStock() {
         var f = fixture();
         var draft = f.drafts().create(f.customer(), "expired", f.request());
@@ -170,7 +192,8 @@ class CheckoutPixServiceJpaTest extends PostgresIntegrationTest {
         f.pix().issue(draft);
         when(f.gateway().get("pix_expired")).thenReturn(new PaymentGateway.Observation("pix_expired", "PENDING", now.plusSeconds(900)));
         var settlement = new PaymentSettlementServiceImpl(checkouts, payments, em, f.gateway(), f.stock(),
-                new TransactionTemplate(manager), Clock.fixed(now.plusSeconds(901), ZoneOffset.UTC), orderAudit, paymentAudit);
+                new TransactionTemplate(manager), Clock.fixed(now.plusSeconds(901), ZoneOffset.UTC), orderAudit, paymentAudit,
+                mock(br.com.ateliedigital.orders.services.PaymentStatusEvents.class));
         assertEquals(PaymentStatus.PENDING, settlement.reconcile(draft.paymentId()));
         assertEquals(4, f.stock().find(TestProductsAdapter.PRODUCT_A, null).available());
         when(f.gateway().get("pix_expired")).thenReturn(new PaymentGateway.Observation("pix_expired", "EXPIRED", now.plusSeconds(900)));
@@ -193,7 +216,8 @@ class CheckoutPixServiceJpaTest extends PostgresIntegrationTest {
         f.pix().issue(draft);
         when(f.gateway().get("pix_cancel")).thenReturn(new PaymentGateway.Observation("pix_cancel", "PENDING", now.plusSeconds(900)));
         var settlement = new PaymentSettlementServiceImpl(checkouts, payments, em, f.gateway(), f.stock(),
-                new TransactionTemplate(manager), Clock.fixed(now.plusSeconds(20), ZoneOffset.UTC), orderAudit, paymentAudit);
+                new TransactionTemplate(manager), Clock.fixed(now.plusSeconds(20), ZoneOffset.UTC), orderAudit, paymentAudit,
+                mock(br.com.ateliedigital.orders.services.PaymentStatusEvents.class));
         var cancellation = new CheckoutCancellationServiceImpl(checkouts, payments, settlement,
                 new TransactionTemplate(manager), Clock.fixed(now.plusSeconds(20), ZoneOffset.UTC));
         assertEquals(CheckoutStatus.CANCEL_REQUESTED, cancellation.request(f.customer(), draft.checkoutId()));

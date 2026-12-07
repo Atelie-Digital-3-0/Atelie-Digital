@@ -32,5 +32,6 @@ public interface AccountMapper {
     @Mapping(target = "addresses", ignore = true)
     void completeEntity(CompleteAccountRequest data, @MappingTarget Account account);
 
+    @Mapping(target = "profileImageUrl", ignore = true)
     AccountResponse toResponse(Account account);
 }

@@ -30,6 +30,7 @@ public class ViaCepStoreClientTest {
         responseSpec = mock(RestClient.ResponseSpec.class);
 
         when(builder.baseUrl(anyString())).thenReturn(builder);
+        when(builder.requestFactory(any())).thenReturn(builder);
         when(builder.build()).thenReturn(restClient);
         when(restClient.get()).thenReturn(requestSpec);
         when(requestSpec.uri(anyString(), any(Object[].class)))

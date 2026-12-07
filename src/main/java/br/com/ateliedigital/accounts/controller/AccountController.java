@@ -8,10 +8,12 @@ import br.com.ateliedigital.accounts.mapper.AccountMapper;
 import br.com.ateliedigital.accounts.service.AccountService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
@@ -66,6 +68,21 @@ public class AccountController {
         AccountResponse response = accountService.updateCurrent(authentication, request);
 
         return ResponseEntity.ok(response);
+    }
+
+    @PostMapping(value = "/me/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('CLIENT', 'ARTISAN')")
+    public ResponseEntity<AccountResponse> uploadProfileImage(
+            JwtAuthenticationToken authentication,
+            @RequestPart("image") MultipartFile image
+    ) {
+        return ResponseEntity.ok(accountService.uploadProfileImage(authentication, image));
+    }
+
+    @DeleteMapping("/me/photo")
+    @PreAuthorize("hasAnyRole('CLIENT', 'ARTISAN')")
+    public ResponseEntity<AccountResponse> removeProfileImage(JwtAuthenticationToken authentication) {
+        return ResponseEntity.ok(accountService.removeProfileImage(authentication));
     }
 
 }

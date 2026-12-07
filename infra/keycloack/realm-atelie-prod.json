@@ -110,6 +110,20 @@
       ],
       "protocolMappers": [
         {
+          "name": "admin-panel-realm-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
           "name": "atelie-core-audience",
           "protocol": "openid-connect",
           "protocolMapper": "oidc-audience-mapper",

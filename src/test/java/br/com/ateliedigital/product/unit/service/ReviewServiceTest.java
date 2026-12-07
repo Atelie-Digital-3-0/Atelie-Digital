@@ -1,16 +1,22 @@
 package br.com.ateliedigital.product.unit.service;
 
+import br.com.ateliedigital.accounts.model.Account;
+import br.com.ateliedigital.accounts.repository.AccountRepository;
 import br.com.ateliedigital.exceptions.ResourceNotFoundException;
 import br.com.ateliedigital.exceptions.RuleConflit;
 import br.com.ateliedigital.product.api.PurchaseValidationPort;
 import br.com.ateliedigital.product.model.ProductModel;
 import br.com.ateliedigital.product.repository.ProductRepository;
+import br.com.ateliedigital.product.repository.ProductVariationRepository;
+import br.com.ateliedigital.product.model.ProductVariationModel;
 import br.com.ateliedigital.product.review.dto.ReviewRequests;
 import br.com.ateliedigital.product.review.dto.ReviewResponses;
 import br.com.ateliedigital.product.review.entity.ReviewModel;
 import br.com.ateliedigital.product.review.repository.ReviewRepository;
 import br.com.ateliedigital.product.review.service.ReviewService;
+import br.com.ateliedigital.review.repository.ReviewSummaryRepository;
 import br.com.ateliedigital.store.StoreManagement;
+import br.com.ateliedigital.storage.service.StorageService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -35,6 +41,10 @@ class ReviewServiceTest {
     private ProductRepository productRepository;
     private StoreManagement storeManagement;
     private PurchaseValidationPort purchaseValidationPort;
+    private AccountRepository accounts;
+    private StorageService storageService;
+    private ProductVariationRepository variations;
+    private ReviewSummaryRepository summaries;
     private ReviewService reviewService;
 
     private UUID userId;
@@ -48,11 +58,19 @@ class ReviewServiceTest {
         productRepository = mock(ProductRepository.class);
         storeManagement = mock(StoreManagement.class);
         purchaseValidationPort = mock(PurchaseValidationPort.class);
+        accounts = mock(AccountRepository.class);
+        storageService = mock(StorageService.class);
+        variations = mock(ProductVariationRepository.class);
+        summaries = mock(ReviewSummaryRepository.class);
         reviewService = new ReviewService(
                 reviewRepository,
                 productRepository,
                 storeManagement,
-                purchaseValidationPort
+                purchaseValidationPort,
+                accounts,
+                storageService,
+                variations,
+                summaries
         );
 
         userId = UUID.randomUUID();
@@ -85,6 +103,7 @@ class ReviewServiceTest {
         assertThat(response.id()).isEqualTo(reviewId);
         assertThat(response.rating()).isEqualTo(5);
         assertThat(response.comment()).isEqualTo("Excelente!");
+        verify(summaries).deleteById(productId);
     }
 
     @Test
@@ -164,6 +183,47 @@ class ReviewServiceTest {
     }
 
     @Test
+    void shouldIncludeReviewAuthorsFullName() {
+        when(productRepository.findActiveById(productId)).thenReturn(Optional.of(activeProduct));
+        ReviewModel review = new ReviewModel(userId, activeProduct, 5, "Ótimo produto");
+        review.setId(UUID.randomUUID());
+        when(reviewRepository.findAllByProductId(productId)).thenReturn(List.of(review));
+        Account author = new Account();
+        author.setId(userId);
+        author.setFirstName("Maria");
+        author.setLastName("Souza");
+        author.setProfileImage("accounts/profile/photo.jpg");
+        when(accounts.findAllById(List.of(userId))).thenReturn(List.of(author));
+        when(storageService.getPublicUrl("accounts/profile/photo.jpg"))
+                .thenReturn("https://images.example.test/photo.jpg");
+
+        var response = reviewService.listReviews(productId);
+
+        assertThat(response.reviews().getFirst().userName()).isEqualTo("Maria Souza");
+        assertThat(response.reviews().getFirst().userProfileImageUrl())
+                .isEqualTo("https://images.example.test/photo.jpg");
+    }
+
+    @Test
+    void shouldStoreAndDisplaySelectedVariationName() {
+        var variationId = UUID.randomUUID();
+        var variation = new ProductVariationModel();
+        variation.setId(variationId);
+        variation.setProduct(activeProduct);
+        variation.setColor("Azul");
+        variation.setSize("M");
+        when(productRepository.findActiveById(productId)).thenReturn(Optional.of(activeProduct));
+        when(purchaseValidationPort.hasPurchasedAndReceivedProduct(userId, productId)).thenReturn(true);
+        when(variations.findActiveById(variationId)).thenReturn(Optional.of(variation));
+        when(reviewRepository.saveAndFlush(any(ReviewModel.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var response = reviewService.createReview(userId, productId,
+                new ReviewRequests.CreateReviewRequest(5, "Gostei", variationId));
+
+        assertThat(response.variantName()).isEqualTo("Azul / M");
+    }
+
+    @Test
     void shouldRejectListReviewsWhenStoreIsInactive() {
         when(productRepository.findActiveById(productId)).thenReturn(Optional.of(activeProduct));
         doThrow(new ResourceNotFoundException("Store not found"))
@@ -188,6 +248,7 @@ class ReviewServiceTest {
 
         assertThat(response.rating()).isEqualTo(3);
         assertThat(response.comment()).isEqualTo("Comentario original");
+        verify(summaries).deleteById(productId);
     }
 
     @Test
@@ -224,6 +285,7 @@ class ReviewServiceTest {
         reviewService.deleteReview(userId, productId);
 
         verify(reviewRepository).delete(existing);
+        verify(summaries).deleteById(productId);
     }
 
     @Test

@@ -17,20 +17,7 @@ public class StoreAddressService {
     }
 
     public String validateAndFormatZipCode(String rawZipCode) {
-        String digits = normalizeAndValidateZipCode(rawZipCode);
-
-        try {
-            ViaCepStoreResponse response = viaCepClient.find(digits);
-
-            if (Boolean.TRUE.equals(response.erro())) {
-                throw new VioletedRule("Zip code not found");
-            }
-
-        } catch (ZipCodeLookupException exception) {
-            // ViaCEP indisponível: aceita o CEP após validar seu formato.
-        }
-
-        return formatZipCode(digits);
+        return formatZipCode(normalizeAndValidateZipCode(rawZipCode));
     }
 
     public ZipCodeLookupResponse findAddressByZipCode(String rawZipCode) {
@@ -79,7 +66,8 @@ public class StoreAddressService {
             ViaCepStoreResponse response = viaCepClient.find(digits);
 
             if (Boolean.TRUE.equals(response.erro())) {
-                throw new VioletedRule("Zip code not found");
+                validateAddressDetails(address);
+                return;
             }
 
             if (response.logradouro() != null) {

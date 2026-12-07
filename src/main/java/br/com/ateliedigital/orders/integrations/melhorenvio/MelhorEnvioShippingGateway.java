@@ -44,6 +44,7 @@ public class MelhorEnvioShippingGateway implements ShippingGateway {
         var body = Map.of("from", Map.of("postal_code", request.originPostalCode()),
                 "to", Map.of("postal_code", request.destinationPostalCode()), "products", products);
         String response = client.post().uri("/shipment/calculate").contentType(MediaType.APPLICATION_JSON)
+                .accept(MediaType.APPLICATION_JSON)
                 .body(body).retrieve().body(String.class);
         var rawQuotes = mapper.readValue(response, List.class);
         var quotes = new ArrayList<Quote>();

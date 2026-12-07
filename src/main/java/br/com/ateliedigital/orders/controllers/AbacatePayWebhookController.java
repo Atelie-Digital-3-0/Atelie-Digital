@@ -14,10 +14,12 @@ public class AbacatePayWebhookController {
     public AbacatePayWebhookController(PaymentWebhookIngestion ingestion) { this.ingestion = ingestion; }
 
     @PostMapping
-    public void receive(@RequestBody byte[] body, @RequestHeader("X-Webhook-Secret") String secret,
+    public void receive(@RequestBody byte[] body,
+                        @RequestHeader(value = "X-Webhook-Secret", required = false) String headerSecret,
+                        @RequestParam(value = "webhookSecret", required = false) String urlSecret,
                         @RequestHeader("X-Webhook-Signature") String signature) {
         try {
-            ingestion.receive(body, secret, signature);
+            ingestion.receive(body, headerSecret == null || headerSecret.isBlank() ? urlSecret : headerSecret, signature);
         } catch (SecurityException invalid) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid webhook authentication");
         }
