@@ -1,0 +1,11 @@
+# Etiquetas reais do Melhor Envio
+
+O fluxo de compra da etiqueta é independente da cotação do checkout. Cada loja possui sua própria etiqueta e usa o serviço escolhido pelo comprador. O artesão abre o pedido pago, informa a chave de 44 dígitos da NF-e e a inscrição estadual (ou `ISENTO` quando aplicável) e aciona **Comprar e gerar etiqueta**. A API inclui o envio no carrinho, compara o preço cobrado pelo Melhor Envio com o frete pago pelo cliente, compra, gera a etiqueta e solicita o link de impressão. Ela bloqueia a compra se o preço da etiqueta exceder o valor cotado.
+
+Por padrão, a compra real está desativada. Para habilitá-la, configure `MELHORENVIO_LABELS_ENABLED=true`, um token de produção com permissão para carrinho, compra, geração, impressão e consulta, `MELHORENVIO_BASE_URL=https://melhorenvio.com.br/api/v2/me` e `MELHORENVIO_USER_AGENT` com nome e contato da aplicação. A carteira do Melhor Envio precisa ter saldo. Ajuste `MELHORENVIO_LABELS_POLL_MS` se necessário (padrão: 300000 ms).
+
+O identificador da etiqueta e as etapas do fluxo ficam gravados no banco. Se uma resposta de compra for incerta, a API **não repete a compra automaticamente**. O botão **Verificar no Melhor Envio** consulta o estado remoto e avança a etiqueta local quando a compra ou geração foi confirmada. Após a geração, o artesão pode obter novamente o link de impressão. Um job consulta os envios gerados e postados para atualizar `SHIPPED` e `DELIVERED` conforme o Melhor Envio.
+
+O fluxo atual aceita cotações de **um volume**. Uma cotação com múltiplos volumes é bloqueada antes de acessar o provedor, pois algumas transportadoras exigem uma etiqueta por volume. Erros de integração com resposta incerta ou preço maior que o cotado precisam de conferência operacional antes de uma nova compra. A integração deve ser validada no sandbox com token, carteira e dados fiscais próprios do ambiente antes da ativação em produção.
+
+Para a simulação local já existente, mantenha `MELHORENVIO_SANDBOX_SIMULATION_ENABLED=true` no backend e `VITE_MELHORENVIO_SANDBOX_SIMULATION=true` no front. Isso exibe **Gerar etiqueta de teste** no pedido pago e permite ao worker simular postagem e entrega. Não ative simultaneamente as duas opções para o mesmo ambiente de teste.

@@ -1,0 +1,95 @@
+name: Deploy Atelie Digital
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Start Docker Compose
+        env:
+          # AbacatePay
+          ABACATEPAY_TOKEN: ${{ secrets.ABACATEPAY_TOKEN }}
+          ABACATEPAY_WEBHOOK_SECRET: ${{ secrets.ABACATEPAY_WEBHOOK_SECRET }}
+          ABACATEPAY_WEBHOOK_SIGNING_KEY: ${{ secrets.ABACATEPAY_WEBHOOK_SIGNING_KEY }}
+          EXPECTED_PIX_FEE_CENTS: ${{ secrets.EXPECTED_PIX_FEE_CENTS }}
+
+          # Application
+          ATELIE_WEB_ORIGIN: ${{ secrets.ATELIE_WEB_ORIGIN }}
+          AUDIT_PUBLISH_ENABLED: ${{ secrets.AUDIT_PUBLISH_ENABLED }}
+          CORS_ALLOWED_ORIGINS: ${{ secrets.CORS_ALLOWED_ORIGINS }}
+
+          # Database
+          DATABASE_NAME: ${{ secrets.DATABASE_NAME }}
+          DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
+          DATABASE_PORT: ${{ secrets.DATABASE_PORT }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_USERNAME: ${{ secrets.DATABASE_USERNAME }}
+
+          # Google OAuth
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+
+          # Keycloak
+          KEYCLOAK_ADMIN: ${{ secrets.KEYCLOAK_ADMIN }}
+          KEYCLOAK_ADMIN_PASSWORD: ${{ secrets.KEYCLOAK_ADMIN_PASSWORD }}
+          KEYCLOAK_AUDIENCE: ${{ secrets.KEYCLOAK_AUDIENCE }}
+          KEYCLOAK_BASE_URL: ${{ secrets.KEYCLOAK_BASE_URL }}
+          KEYCLOAK_DB_PASSWORD: ${{ secrets.KEYCLOAK_DB_PASSWORD }}
+          KEYCLOAK_HOSTNAME: ${{ secrets.KEYCLOAK_HOSTNAME }}
+          KEYCLOAK_ISSUER_URI: ${{ secrets.KEYCLOAK_ISSUER_URI }}
+          KEYCLOAK_REALM: ${{ secrets.KEYCLOAK_REALM }}
+          KEYCLOAK_ROLES_CLIENT_ID: ${{ secrets.KEYCLOAK_ROLES_CLIENT_ID }}
+          KEYCLOAK_ROLES_CLIENT_SECRET: ${{ secrets.KEYCLOAK_ROLES_CLIENT_SECRET }}
+
+          # Mailpit
+          MAILPIT_SMTP_PORT: ${{ secrets.MAILPIT_SMTP_PORT }}
+          MAILPIT_UI_PORT: ${{ secrets.MAILPIT_UI_PORT }}
+
+          # Melhor Envio
+          MELHORENVIO_BASE_URL: ${{ secrets.MELHORENVIO_BASE_URL }}
+          MELHORENVIO_LABELS_ENABLED: ${{ secrets.MELHORENVIO_LABELS_ENABLED }}
+          MELHORENVIO_QUOTE_BASE_URL: ${{ secrets.MELHORENVIO_QUOTE_BASE_URL }}
+          MELHORENVIO_SANDBOX_DELIVERY_DELAY: ${{ secrets.MELHORENVIO_SANDBOX_DELIVERY_DELAY }}
+          MELHORENVIO_SANDBOX_POLL_MS: ${{ secrets.MELHORENVIO_SANDBOX_POLL_MS }}
+          MELHORENVIO_SANDBOX_POST_DELAY: ${{ secrets.MELHORENVIO_SANDBOX_POST_DELAY }}
+          MELHORENVIO_SANDBOX_SIMULATION_ENABLED: ${{ secrets.MELHORENVIO_SANDBOX_SIMULATION_ENABLED }}
+          MELHORENVIO_TOKEN: ${{ secrets.MELHORENVIO_TOKEN }}
+          MELHORENVIO_USER_AGENT: ${{ secrets.MELHORENVIO_USER_AGENT }}
+
+          # MinIO
+          MINIO_ACCESS_KEY: ${{ secrets.MINIO_ACCESS_KEY }}
+          MINIO_BUCKET: ${{ secrets.MINIO_BUCKET }}
+          MINIO_ENDPOINT: ${{ secrets.MINIO_ENDPOINT }}
+          MINIO_SECRET_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+
+          # RabbitMQ
+          RABBITMQ_HOST: ${{ secrets.RABBITMQ_HOST }}
+          RABBITMQ_MANAGEMENT_PORT: ${{ secrets.RABBITMQ_MANAGEMENT_PORT }}
+          RABBITMQ_PASSWORD: ${{ secrets.RABBITMQ_PASSWORD }}
+          RABBITMQ_PORT: ${{ secrets.RABBITMQ_PORT }}
+          RABBITMQ_USER: ${{ secrets.RABBITMQ_USER }}
+          RABBITMQ_VHOST: ${{ secrets.RABBITMQ_VHOST }}
+
+          # Redis
+          REDIS_HOST: ${{ secrets.REDIS_HOST }}
+          REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
+          REDIS_PORT: ${{ secrets.REDIS_PORT }}
+
+          # SMTP
+          SMTP_FROM: ${{ secrets.SMTP_FROM }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
+
+        run: |
+          docker compose up -d

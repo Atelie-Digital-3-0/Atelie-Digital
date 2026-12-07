@@ -1,9 +1,183 @@
+name: atelie
+
 services:
   postgres:
-    image: 'postgres:latest'
+    image: postgres:16
     environment:
-      - 'POSTGRES_DB=mydatabase'
-      - 'POSTGRES_PASSWORD=secret'
-      - 'POSTGRES_USER=myuser'
+      POSTGRES_DB: ${DATABASE_NAME:-atelie}
+      POSTGRES_USER: ${DATABASE_USERNAME:-atelie}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-atelie}
     ports:
-      - '5432'
+      - "${DATABASE_PORT:-5433}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${DATABASE_USERNAME:-atelie} -d ${DATABASE_NAME:-atelie}" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Carrinhos (modulo cart). Sem expiracao das chaves: o AOF persiste os dados entre reinicios.
+  redis:
+    image: redis:7.4-alpine
+    command: [ "redis-server", "--appendonly", "yes" ]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Mensageria. Painel: http://localhost:15672. O hostname fixo mantem os dados do volume entre recriacoes.
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    hostname: atelie-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-guest}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-/}
+    ports:
+      - "${RABBITMQ_PORT:-5672}:5672"
+      - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: [ "CMD", "rabbitmq-diagnostics", "-q", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.2
+    command: [ "start-dev", "--import-realm" ]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_HTTP_PORT: 8080
+      KC_HOSTNAME_STRICT: "false"
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-google-client-id-placeholder}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-google-client-secret-placeholder}
+      # /metrics e /health na porta de gestao 9000 (nao publicada): raspadas pelo atelie-observability
+      KC_METRICS_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_FEATURES: user-event-metrics
+      KC_EVENT_METRICS_USER_ENABLED: "true"
+      KEYCLOAK_ROLES_CLIENT_SECRET: ${KEYCLOAK_ROLES_CLIENT_SECRET:-dev-client-secret}
+    ports:
+      - "${KEYCLOAK_PORT:-8180}:8080"
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+      - ./infra/keycloack/realm-atelie-dev.json:/opt/keycloak/data/import/realm-atelie.json:ro
+      - ./infra/keycloack/themes/atelie:/opt/keycloak/themes/atelie:ro
+    depends_on:
+      - mailpit
+
+  # SMTP de desenvolvimento usado pelo realm (e-mails de cadastro/verificacao).
+  # Caixa de entrada: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports:
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    container_name: atelie-minio
+    command: [ "server", "/data", "--console-address", ":9001" ]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:?MINIO_ACCESS_KEY is required}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:?MINIO_SECRET_KEY is required}
+      # /minio/v2/metrics/cluster sem token: aceitavel so porque a porta fica fora da internet (rede interna/loopback)
+      MINIO_PROMETHEUS_AUTH_TYPE: public
+    ports:
+      - "${MINIO_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - minio-storage-data:/data
+    restart: unless-stopped
+
+  minio-init:
+    image: cgr.dev/chainguard/minio:latest
+    container_name: atelie-minio-init
+    depends_on:
+      - minio
+    environment:
+      MC_HOST_local: http://${MINIO_ACCESS_KEY}:${MINIO_SECRET_KEY}@minio:9000
+    entrypoint: [ "/bin/sh", "-c" ]
+    command:
+      - >-
+        mc mb --ignore-existing local/${MINIO_BUCKET:-atelie-media} &&
+        mc anonymous set download local/${MINIO_BUCKET:-atelie-media}
+    restart: on-failure
+
+  atelie-core:
+    build: .
+    env_file: .env
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      SPRING_DOCKER_COMPOSE_ENABLED: "false"
+      DATABASE_URL: jdbc:postgresql://postgres:5432/${DATABASE_NAME:-atelie}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      KEYCLOAK_BASE_URL: http://keycloak:8080
+      # O issuer deve continuar igual ao emitido para o navegador; somente as chaves usam o DNS interno.
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8180/realms/atelie}
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/${KEYCLOAK_REALM:-atelie}/protocol/openid-connect/certs
+      MINIO_ENDPOINT_URL: http://minio:9000
+      MINIO_PUBLIC_URL: /media
+      IA_API_BASE_URL: http://ia-api:8000/api/v1
+      AUDIT_PUBLISH_ENABLED: ${AUDIT_PUBLISH_ENABLED:-true}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+      minio:
+        condition: service_started
+    healthcheck:
+      test: [ "CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8081 && printf 'GET /actuator/health/readiness HTTP/1.0\r\n\r\n' >&3 && grep -q '200' <&3" ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    restart: unless-stopped
+
+  nginx:
+    build:
+      context: .
+      dockerfile: infra/nginx/Dockerfile
+    container_name: atelie-nginx
+    ports:
+      - "${NGINX_PORT:-80}:80"
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ../atelie-front/dist:/usr/share/nginx/html:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      keycloak:
+        condition: service_started
+      atelie-core:
+        condition: service_started
+    restart: unless-stopped
+
+networks:
+  default:
+    name: atelie_default
+
+volumes:
+  keycloak-data:
+  postgres-data:
+  redis-data:
+  rabbitmq-data:
+  minio-storage-data:
