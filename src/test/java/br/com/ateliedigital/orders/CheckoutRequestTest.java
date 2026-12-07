@@ -39,6 +39,16 @@ class CheckoutRequestTest {
         assertThrows(ArithmeticException.class, () -> request(new Item(product, null, Integer.MAX_VALUE),
                 new Item(product, null, 1)).normalized());
     }
+    @Test void requiresOneShippingServiceAcrossAllStores() {
+        var secondStore = UUID.randomUUID();
+        var matching = new ShippingSelection(secondStore, UUID.randomUUID(), shipping.serviceId());
+        var mixed = new ShippingSelection(secondStore, UUID.randomUUID(), "different-service");
+        var item = new Item(product, null, 1);
+        assertEquals(2, new CheckoutRequest(address, List.of(item), List.of(shipping, matching))
+                .normalized().shippingSelections().size());
+        assertThrows(IllegalArgumentException.class, () -> new CheckoutRequest(address,
+                List.of(item), List.of(shipping, mixed)).normalized());
+    }
     @Test void compositionHashBindsAddressAndItemsWithoutDependingOnQuoteSelection() {
         var original = request(new Item(product, null, 1), new Item(product, sku, 2));
         var reordered = request(new Item(product, sku, 2), new Item(product, null, 1));
