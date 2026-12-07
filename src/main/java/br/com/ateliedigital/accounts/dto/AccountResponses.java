@@ -10,5 +10,5 @@ public final class AccountResponses {
 
     public record AccountResponse(UUID id, UUID keycloakId, String firstName, String lastName,
                                   String cellphone, LocalDate dateOfBirth, String cpf, String email, String bio,
-                                  List<AddressResponse> addresses) { }
+                                  List<AddressResponse> addresses, String profileImageUrl) { }
 }

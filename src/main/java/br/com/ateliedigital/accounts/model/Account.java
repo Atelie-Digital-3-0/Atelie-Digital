@@ -48,6 +48,9 @@ public class Account {
     @Column(nullable = true)
     private String bio;
 
+    @Column(name = "profile_image", length = 255)
+    private String profileImage;
+
     @OneToMany(mappedBy = "account", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Address> addresses = new ArrayList<>();
 

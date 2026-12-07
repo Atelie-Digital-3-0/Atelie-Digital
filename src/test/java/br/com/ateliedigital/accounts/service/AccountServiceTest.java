@@ -8,6 +8,10 @@ import br.com.ateliedigital.accounts.integration.keycloak.KeycloakAdminClient;
 import br.com.ateliedigital.accounts.mapper.*;
 import br.com.ateliedigital.accounts.model.*;
 import br.com.ateliedigital.accounts.repository.AccountRepository;
+import br.com.ateliedigital.outbox.OutboxManagement;
+import br.com.ateliedigital.storage.event.StorageObjectDeletionHandler;
+import br.com.ateliedigital.storage.event.StorageObjectDeletionPayload;
+import br.com.ateliedigital.storage.service.StorageService;
 import br.com.ateliedigital.exceptions.ResourceNotFoundException;
 import br.com.ateliedigital.exceptions.RuleConflit;
 import org.junit.jupiter.api.*;
@@ -22,6 +26,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
@@ -49,6 +54,10 @@ class AccountServiceTest {
     private AccountMapper mapper;
     @Mock
     private AddressMapper addressMapper;
+    @Mock
+    private StorageService storageService;
+    @Mock
+    private OutboxManagement outboxManagement;
 
     @InjectMocks
     private AccountService service;
@@ -60,6 +69,40 @@ class AccountServiceTest {
     void setUp() {
         keycloakId = UUID.randomUUID();
         authentication = authenticationFor(keycloakId.toString(), Map.of("email", "token@example.com"));
+    }
+
+    @Test
+    void uploadProfileImageReplacesPhotoAndQueuesOldObjectDeletion() {
+        Account account = savedAccount(UUID.randomUUID());
+        account.setProfileImage("accounts/old/profile.jpg");
+        MockMultipartFile image = new MockMultipartFile("image", "avatar.png", "image/png", new byte[]{1, 2, 3});
+        String newKey = "accounts/" + account.getId() + "/profile/new.png";
+        when(accountRepository.findByKeycloakId(keycloakId)).thenReturn(java.util.Optional.of(account));
+        when(storageService.upload(image, "accounts/" + account.getId() + "/profile")).thenReturn(newKey);
+        when(storageService.getPublicUrl(newKey)).thenReturn("https://images.example.test/new.png");
+        when(mapper.toResponse(account)).thenAnswer(invocation -> responseFor(account));
+
+        AccountResponse result = service.uploadProfileImage(authentication, image);
+
+        assertEquals(newKey, account.getProfileImage());
+        assertEquals("https://images.example.test/new.png", result.profileImageUrl());
+        verify(outboxManagement).enqueue("ACCOUNT", account.getId(), StorageObjectDeletionHandler.EVENT_TYPE,
+                new StorageObjectDeletionPayload("accounts/old/profile.jpg"));
+    }
+
+    @Test
+    void removeProfileImageClearsPhotoAndQueuesDeletion() {
+        Account account = savedAccount(UUID.randomUUID());
+        account.setProfileImage("accounts/old/profile.jpg");
+        when(accountRepository.findByKeycloakId(keycloakId)).thenReturn(java.util.Optional.of(account));
+        when(mapper.toResponse(account)).thenAnswer(invocation -> responseFor(account));
+
+        AccountResponse result = service.removeProfileImage(authentication);
+
+        assertNull(account.getProfileImage());
+        assertNull(result.profileImageUrl());
+        verify(outboxManagement).enqueue("ACCOUNT", account.getId(), StorageObjectDeletionHandler.EVENT_TYPE,
+                new StorageObjectDeletionPayload("accounts/old/profile.jpg"));
     }
 
     @AfterEach
@@ -708,6 +751,6 @@ class AccountServiceTest {
     private static AccountResponse responseFor(Account account) {
         return new AccountResponse(account.getId(), account.getKeycloakId(), account.getFirstName(),
                 account.getLastName(), account.getCellphone(), account.getDateOfBirth(), account.getCpf(),
-                account.getEmail(), account.getBio(), List.of());
+                account.getEmail(), account.getBio(), List.of(), null);
     }
 }
