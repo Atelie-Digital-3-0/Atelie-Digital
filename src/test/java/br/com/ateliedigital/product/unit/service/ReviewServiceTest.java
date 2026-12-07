@@ -14,6 +14,7 @@ import br.com.ateliedigital.product.review.dto.ReviewResponses;
 import br.com.ateliedigital.product.review.entity.ReviewModel;
 import br.com.ateliedigital.product.review.repository.ReviewRepository;
 import br.com.ateliedigital.product.review.service.ReviewService;
+import br.com.ateliedigital.review.repository.ReviewSummaryRepository;
 import br.com.ateliedigital.store.StoreManagement;
 import br.com.ateliedigital.storage.service.StorageService;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,6 +44,7 @@ class ReviewServiceTest {
     private AccountRepository accounts;
     private StorageService storageService;
     private ProductVariationRepository variations;
+    private ReviewSummaryRepository summaries;
     private ReviewService reviewService;
 
     private UUID userId;
@@ -59,6 +61,7 @@ class ReviewServiceTest {
         accounts = mock(AccountRepository.class);
         storageService = mock(StorageService.class);
         variations = mock(ProductVariationRepository.class);
+        summaries = mock(ReviewSummaryRepository.class);
         reviewService = new ReviewService(
                 reviewRepository,
                 productRepository,
@@ -66,7 +69,8 @@ class ReviewServiceTest {
                 purchaseValidationPort,
                 accounts,
                 storageService,
-                variations
+                variations,
+                summaries
         );
 
         userId = UUID.randomUUID();
@@ -99,6 +103,7 @@ class ReviewServiceTest {
         assertThat(response.id()).isEqualTo(reviewId);
         assertThat(response.rating()).isEqualTo(5);
         assertThat(response.comment()).isEqualTo("Excelente!");
+        verify(summaries).deleteById(productId);
     }
 
     @Test
@@ -243,6 +248,7 @@ class ReviewServiceTest {
 
         assertThat(response.rating()).isEqualTo(3);
         assertThat(response.comment()).isEqualTo("Comentario original");
+        verify(summaries).deleteById(productId);
     }
 
     @Test
@@ -279,6 +285,7 @@ class ReviewServiceTest {
         reviewService.deleteReview(userId, productId);
 
         verify(reviewRepository).delete(existing);
+        verify(summaries).deleteById(productId);
     }
 
     @Test

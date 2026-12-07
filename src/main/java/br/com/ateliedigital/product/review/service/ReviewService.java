@@ -13,6 +13,7 @@ import br.com.ateliedigital.product.review.dto.ReviewRequests;
 import br.com.ateliedigital.product.review.dto.ReviewResponses;
 import br.com.ateliedigital.product.review.entity.ReviewModel;
 import br.com.ateliedigital.product.review.repository.ReviewRepository;
+import br.com.ateliedigital.review.repository.ReviewSummaryRepository;
 import br.com.ateliedigital.store.StoreManagement;
 import br.com.ateliedigital.storage.service.StorageService;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -38,6 +39,7 @@ public class ReviewService {
     private final AccountRepository accounts;
     private final StorageService storageService;
     private final ProductVariationRepository variations;
+    private final ReviewSummaryRepository summaries;
 
     public ReviewService(
             ReviewRepository reviewRepository,
@@ -46,7 +48,8 @@ public class ReviewService {
             PurchaseValidationPort purchaseValidationPort,
             AccountRepository accounts,
             StorageService storageService,
-            ProductVariationRepository variations
+            ProductVariationRepository variations,
+            ReviewSummaryRepository summaries
     ) {
         this.reviewRepository = reviewRepository;
         this.productRepository = productRepository;
@@ -55,6 +58,7 @@ public class ReviewService {
         this.accounts = accounts;
         this.storageService = storageService;
         this.variations = variations;
+        this.summaries = summaries;
     }
 
     @Transactional
@@ -90,6 +94,7 @@ public class ReviewService {
                 review.setVariantName(variantName(selectedVariation));
             }
             ReviewModel saved = reviewRepository.saveAndFlush(review);
+            summaries.deleteById(productId);
             return toResponse(saved, accounts.findById(userId).orElse(null));
         } catch (DataIntegrityViolationException exception) {
             throw new RuleConflit("You have already reviewed this product");
@@ -142,6 +147,7 @@ public class ReviewService {
         }
 
         ReviewModel saved = reviewRepository.saveAndFlush(review);
+        summaries.deleteById(productId);
         return toResponse(saved, accounts.findById(userId).orElse(null));
     }
 
@@ -151,6 +157,7 @@ public class ReviewService {
                 .orElseThrow(() -> new ResourceNotFoundException("Review not found"));
 
         reviewRepository.delete(review);
+        summaries.deleteById(productId);
     }
 
     private ProductModel findActiveProduct(UUID productId) {
