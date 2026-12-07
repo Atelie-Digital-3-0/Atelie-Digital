@@ -1,15 +1,20 @@
 package br.com.ateliedigital.product.review.service;
 
+import br.com.ateliedigital.accounts.model.Account;
+import br.com.ateliedigital.accounts.repository.AccountRepository;
 import br.com.ateliedigital.exceptions.ResourceNotFoundException;
 import br.com.ateliedigital.exceptions.RuleConflit;
 import br.com.ateliedigital.product.api.PurchaseValidationPort;
 import br.com.ateliedigital.product.model.ProductModel;
 import br.com.ateliedigital.product.repository.ProductRepository;
+import br.com.ateliedigital.product.repository.ProductVariationRepository;
+import br.com.ateliedigital.product.model.ProductVariationModel;
 import br.com.ateliedigital.product.review.dto.ReviewRequests;
 import br.com.ateliedigital.product.review.dto.ReviewResponses;
 import br.com.ateliedigital.product.review.entity.ReviewModel;
 import br.com.ateliedigital.product.review.repository.ReviewRepository;
 import br.com.ateliedigital.store.StoreManagement;
+import br.com.ateliedigital.storage.service.StorageService;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -19,7 +24,9 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class ReviewService {
@@ -28,17 +35,26 @@ public class ReviewService {
     private final ProductRepository productRepository;
     private final StoreManagement storeManagement;
     private final PurchaseValidationPort purchaseValidationPort;
+    private final AccountRepository accounts;
+    private final StorageService storageService;
+    private final ProductVariationRepository variations;
 
     public ReviewService(
             ReviewRepository reviewRepository,
             ProductRepository productRepository,
             StoreManagement storeManagement,
-            PurchaseValidationPort purchaseValidationPort
+            PurchaseValidationPort purchaseValidationPort,
+            AccountRepository accounts,
+            StorageService storageService,
+            ProductVariationRepository variations
     ) {
         this.reviewRepository = reviewRepository;
         this.productRepository = productRepository;
         this.storeManagement = storeManagement;
         this.purchaseValidationPort = purchaseValidationPort;
+        this.accounts = accounts;
+        this.storageService = storageService;
+        this.variations = variations;
     }
 
     @Transactional
@@ -60,11 +76,21 @@ public class ReviewService {
             throw new RuleConflit("You have already reviewed this product");
         }
 
+        ProductVariationModel selectedVariation = null;
+        if (request.variationId() != null) {
+            selectedVariation = variations.findActiveById(request.variationId())
+                    .filter(variation -> variation.getProduct().getId().equals(productId))
+                    .orElseThrow(() -> new ResourceNotFoundException("Product variation not found"));
+        }
+
         try {
-            ReviewModel saved = reviewRepository.saveAndFlush(
-                    new ReviewModel(userId, product, request.rating(), request.comment())
-            );
-            return toResponse(saved);
+            ReviewModel review = new ReviewModel(userId, product, request.rating(), request.comment());
+            if (selectedVariation != null) {
+                review.setVariationId(selectedVariation.getId());
+                review.setVariantName(variantName(selectedVariation));
+            }
+            ReviewModel saved = reviewRepository.saveAndFlush(review);
+            return toResponse(saved, accounts.findById(userId).orElse(null));
         } catch (DataIntegrityViolationException exception) {
             throw new RuleConflit("You have already reviewed this product");
         }
@@ -85,8 +111,11 @@ public class ReviewService {
                                 .orElse(0.0)
                 ).setScale(1, RoundingMode.HALF_UP).doubleValue();
 
+        Map<UUID, Account> authors = accounts.findAllById(reviews.stream()
+                        .map(ReviewModel::getUserId).distinct().toList()).stream()
+                .collect(Collectors.toMap(Account::getId, account -> account));
         List<ReviewResponses.ReviewResponse> responseItems = reviews.stream()
-                .map(this::toResponse)
+                .map(review -> toResponse(review, authors.get(review.getUserId())))
                 .toList();
 
         return new ReviewResponses.ReviewListResponse(responseItems, total, averageRating);
@@ -113,7 +142,7 @@ public class ReviewService {
         }
 
         ReviewModel saved = reviewRepository.saveAndFlush(review);
-        return toResponse(saved);
+        return toResponse(saved, accounts.findById(userId).orElse(null));
     }
 
     @Transactional
@@ -137,13 +166,28 @@ public class ReviewService {
         return product;
     }
 
-    private ReviewResponses.ReviewResponse toResponse(ReviewModel review) {
+    private static String displayName(Account account) {
+        return (account.getFirstName() + " " + account.getLastName()).trim();
+    }
+
+    private static String variantName(ProductVariationModel variation) {
+        String label = java.util.stream.Stream.of(variation.getColor(), variation.getSize())
+                .filter(value -> value != null && !value.isBlank())
+                .collect(Collectors.joining(" / "));
+        return label.isBlank() ? (variation.getSku() == null || variation.getSku().isBlank() ? "Padrão" : variation.getSku()) : label;
+    }
+
+    private ReviewResponses.ReviewResponse toResponse(ReviewModel review, Account author) {
         return new ReviewResponses.ReviewResponse(
                 review.getId(),
                 review.getUserId(),
                 review.getProduct().getId(),
                 review.getRating(),
-                review.getComment()
+                review.getComment(),
+                author == null ? null : displayName(author),
+                author == null || author.getProfileImage() == null ? null
+                        : storageService.getPublicUrl(author.getProfileImage()),
+                review.getVariantName()
         );
     }
 }

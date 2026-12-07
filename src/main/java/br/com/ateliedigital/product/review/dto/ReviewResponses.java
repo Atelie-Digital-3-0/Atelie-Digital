@@ -13,7 +13,10 @@ public final class ReviewResponses {
             UUID userId,
             UUID productId,
             Integer rating,
-            String comment
+            String comment,
+            String userName,
+            String userProfileImageUrl,
+            String variantName
     ) {
     }
 
