@@ -47,12 +47,23 @@ class WithdrawalEndpointSecurityTest {
         var view = new WithdrawalService.View(UUID.randomUUID(), 7000, 80L, 6920L,
                 Withdrawal.Status.COMPLETED, Instant.now());
         when(withdrawals.request(store, owner, "key", 7000)).thenReturn(view);
-        mvc.perform(post(path).with(jwt().jwt(j -> j.subject(owner.toString()))
+        mvc.perform(post(path).with(jwt().jwt(j -> j.subject(owner.toString()).claim("auth_time", Instant.now().getEpochSecond()))
                         .authorities(new SimpleGrantedAuthority("ROLE_ARTISAN")))
                 .header("Idempotency-Key", "key").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"amount\":7000}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.amount").value(7000));
         verify(withdrawals).request(store, owner, "key", 7000);
+    }
+
+    @Test void staleAuthenticationCannotRequestWithdrawal() throws Exception {
+        var store = UUID.randomUUID(); var owner = UUID.randomUUID();
+        mvc.perform(post("/api/accounts/stores/" + store + "/withdrawals")
+                .with(jwt().jwt(j -> j.subject(owner.toString()).claim("auth_time", Instant.now().minusSeconds(300).getEpochSecond()))
+                        .authorities(new SimpleGrantedAuthority("ROLE_ARTISAN")))
+                .header("Idempotency-Key", "key").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"amount\":7000}"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(withdrawals);
     }
 
     @Test void webhookRequiresValidAuthenticationInIngestion() throws Exception {

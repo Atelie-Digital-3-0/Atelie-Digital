@@ -86,6 +86,15 @@ class WithdrawalServiceTest {
         verifyNoInteractions(gateway);
     }
 
+    @Test void balanceDeductsPendingLocalWithdrawals() {
+        when(withdrawals.reservedAmount(accountId)).thenReturn(250L);
+        var result = service.balance(store, ownerId);
+        assertEquals(750, result.available());
+        assertEquals(250, result.reserved());
+        assertTrue(result.development());
+        verify(ownership).requireOwner(store, ownerId);
+    }
+
     @Test void providerThirtySecondIntervalIsEnforcedBeforePost() {
         var prior = new Withdrawal(accountId, "prior", 100, Instant.parse("2026-11-27T11:59:50Z"));
         when(withdrawals.findTopBySubAccountIdOrderByCreatedAtDesc(accountId)).thenReturn(Optional.of(prior));
