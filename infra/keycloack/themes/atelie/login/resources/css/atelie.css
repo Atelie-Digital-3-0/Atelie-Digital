@@ -171,6 +171,16 @@ input:focus {
   border-color: var(--atelie-danger) !important;
 }
 
+/* O tema pai desenha um ícone de erro no fundo do campo. No formulário de
+   atualização de perfil ele se repete por toda a largura do input. */
+input[aria-invalid="true"],
+.pf-c-form-control[aria-invalid="true"],
+.pf-v5-c-form-control[aria-invalid="true"] {
+  background-image: none !important;
+  background-repeat: no-repeat !important;
+  border-color: var(--atelie-danger) !important;
+}
+
 /* Campo de senha: botao de mostrar/ocultar dentro da pilula */
 .pf-c-input-group {
   position: relative;

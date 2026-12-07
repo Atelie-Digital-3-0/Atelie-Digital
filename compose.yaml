@@ -114,6 +114,44 @@ services:
         mc anonymous set download local/${MINIO_BUCKET:-atelie-media}
     restart: on-failure
 
+  atelie-core:
+    build: .
+    env_file: .env
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      SPRING_DOCKER_COMPOSE_ENABLED: "false"
+      DATABASE_URL: jdbc:postgresql://postgres:5432/${DATABASE_NAME:-atelie}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      KEYCLOAK_BASE_URL: http://keycloak:8080
+      # O issuer deve continuar igual ao emitido para o navegador; somente as chaves usam o DNS interno.
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8180/realms/atelie}
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/${KEYCLOAK_REALM:-atelie}/protocol/openid-connect/certs
+      MINIO_ENDPOINT_URL: http://minio:9000
+      MINIO_PUBLIC_URL: /media
+      IA_API_BASE_URL: http://ia-api:8000/api/v1
+      AUDIT_PUBLISH_ENABLED: ${AUDIT_PUBLISH_ENABLED:-true}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+      minio:
+        condition: service_started
+    healthcheck:
+      test: [ "CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8081 && printf 'GET /actuator/health/readiness HTTP/1.0\r\n\r\n' >&3 && grep -q '200' <&3" ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    restart: unless-stopped
+
   nginx:
     build:
       context: .
@@ -121,16 +159,21 @@ services:
     container_name: atelie-nginx
     ports:
       - "${NGINX_PORT:-80}:80"
-      - "443:443"
     volumes:
       - ./infra/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
-      - /etc/letsencrypt:/etc/letsencrypt:ro
-      - /var/www/certbot:/var/www/certbot:ro
+      - ../atelie-front/dist:/usr/share/nginx/html:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
-      - keycloak
+      keycloak:
+        condition: service_started
+      atelie-core:
+        condition: service_started
     restart: unless-stopped
+
+networks:
+  default:
+    name: atelie_default
 
 volumes:
   keycloak-data:
