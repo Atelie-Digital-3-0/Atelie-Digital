@@ -45,6 +45,9 @@ public class Checkout {
     public UUID customerId() { return customerId; }
     public String requestHash() { return requestHash; }
     public long totalAmount() { return totalAmount; }
+    public long productsAmount() { return productsAmount; }
+    public long shippingAmount() { return shippingAmount; }
+    public Instant createdAt() { return createdAt; }
 
     public Checkout(UUID customerId, String idempotencyKey, String requestHash, Instant createdAt) {
         if (customerId == null || idempotencyKey == null || idempotencyKey.isBlank()

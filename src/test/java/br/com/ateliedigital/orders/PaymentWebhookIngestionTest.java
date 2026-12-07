@@ -46,19 +46,18 @@ class PaymentWebhookIngestionTest {
         when(payment.id()).thenReturn(paymentId);
         when(payment.amount()).thenReturn(10_500L);
         when(payments.findByProviderExternalId("pix_1")).thenReturn(Optional.of(payment));
-        when(settlement.reconcile(paymentId)).thenReturn(PaymentStatus.PAID);
+        when(settlement.confirmFromWebhook(paymentId, "pix_1", 10_500, 80)).thenReturn(PaymentStatus.PAID);
         when(events.saveAndFlush(any(WebhookEvent.class))).thenAnswer(call -> call.getArgument(0));
         ingestion.receive(body, secret, signature());
         var saved = org.mockito.ArgumentCaptor.forClass(WebhookEvent.class);
         verify(events).saveAndFlush(saved.capture());
         assertEquals("log_1", saved.getAllValues().getFirst().eventId());
         assertNotNull(saved.getAllValues().getFirst().payloadHash());
-        verify(settlement).reconcile(paymentId);
-        verify(settlement).recordTrustedFee(paymentId, 10_500, 80);
+        verify(settlement).confirmFromWebhook(paymentId, "pix_1", 10_500, 80);
         var stored = saved.getAllValues().getFirst();
         when(events.findByEventId("log_1")).thenReturn(Optional.of(stored));
         ingestion.receive(body, secret, signature());
-        verify(settlement, times(1)).reconcile(paymentId);
+        verify(settlement, times(1)).confirmFromWebhook(paymentId, "pix_1", 10_500, 80);
     }
 
     @Test void invalidSecretOrSignatureCannotWriteOrSettle() throws Exception {
@@ -78,10 +77,30 @@ class PaymentWebhookIngestionTest {
         when(payment.id()).thenReturn(paymentId);
         when(payment.amount()).thenReturn(10_500L);
         when(payments.findByProviderExternalId("pix_1")).thenReturn(Optional.of(payment));
-        when(settlement.reconcile(paymentId)).thenReturn(PaymentStatus.PAID);
+        when(settlement.confirmFromWebhook(paymentId, "pix_1", 10_500, 80)).thenReturn(PaymentStatus.PAID);
         when(events.findByProcessedAtIsNullOrderByReceivedAtAsc(any())).thenReturn(java.util.List.of(event));
         assertEquals(1, ingestion.recoverPending(10));
         assertNotNull(event.processedAt());
-        verify(settlement).recordTrustedFee(paymentId, 10_500, 80);
+        verify(settlement).confirmFromWebhook(paymentId, "pix_1", 10_500, 80);
+    }
+
+    @Test void eventArrivingBeforePixCommitIsReconciledAsSoonAsPaymentIsVisible() throws Exception {
+        when(events.saveAndFlush(any(WebhookEvent.class))).thenAnswer(call -> call.getArgument(0));
+        ingestion.receive(body, secret, signature());
+        var saved = org.mockito.ArgumentCaptor.forClass(WebhookEvent.class);
+        verify(events).saveAndFlush(saved.capture());
+        var payment = mock(Payment.class);
+        var paymentId = UUID.randomUUID();
+        when(payment.id()).thenReturn(paymentId);
+        when(payment.amount()).thenReturn(10_500L);
+        when(payment.providerExternalId()).thenReturn("pix_1");
+        when(payments.findById(paymentId)).thenReturn(Optional.of(payment));
+        when(settlement.confirmFromWebhook(paymentId, "pix_1", 10_500, 80)).thenReturn(PaymentStatus.PAID);
+        when(events.findByPaymentExternalIdAndProcessedAtIsNullOrderByReceivedAtAsc("pix_1"))
+                .thenReturn(java.util.List.of(saved.getValue()));
+
+        assertEquals(1, ingestion.recoverForPayment(paymentId));
+        assertNotNull(saved.getValue().processedAt());
+        verify(settlement).confirmFromWebhook(paymentId, "pix_1", 10_500, 80);
     }
 }

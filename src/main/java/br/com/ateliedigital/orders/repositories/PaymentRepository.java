@@ -12,11 +12,13 @@ import org.springframework.data.repository.query.Param;
 
 public interface PaymentRepository extends JpaRepository<Payment, UUID> {
     List<Payment> findByCheckoutId(UUID checkoutId);
+    List<Payment> findByCheckoutIdIn(List<UUID> checkoutIds);
     Optional<Payment> findTopByCheckoutIdOrderByAttemptNumberDesc(UUID checkoutId);
     Optional<Payment> findByProviderExternalId(String externalId);
     @Query("""
             select p.id from Payment p
-            where (p.status = br.com.ateliedigital.orders.enums.PaymentStatus.PENDING and p.expiresAt <= :now)
+            where (p.status = br.com.ateliedigital.orders.enums.PaymentStatus.PENDING
+                    and (p.nextReconcileAt is null or p.nextReconcileAt <= :now))
                or (p.status = br.com.ateliedigital.orders.enums.PaymentStatus.CREATION_UNKNOWN and p.nextReconcileAt <= :now)
             order by p.createdAt, p.id
             """)

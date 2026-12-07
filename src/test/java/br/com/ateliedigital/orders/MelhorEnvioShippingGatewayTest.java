@@ -28,6 +28,7 @@ class MelhorEnvioShippingGatewayTest {
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(header("Authorization", "Bearer sandbox-token"))
                 .andExpect(header("User-Agent", "Atelie Digital (dev@example.test)"))
+                .andExpect(header("Accept", "application/json"))
                 .andExpect(content().json("""
                         {"from":{"postal_code":"60000000"},"to":{"postal_code":"01018020"},
                          "products":[{"id":"product-1","width":10,"height":12,"length":15,

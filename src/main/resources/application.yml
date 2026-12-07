@@ -199,11 +199,21 @@ atelie:
       enabled: true
   orders:
     enabled: true
+    shipping-fallback-amount-cents: ${SHIPPING_FALLBACK_AMOUNT_CENTS:2500}
     expected-pix-fee-cents: ${EXPECTED_PIX_FEE_CENTS:80}
     melhorenvio:
       base-url: ${MELHORENVIO_BASE_URL:https://sandbox.melhorenvio.com.br/api/v2/me}
+      quote-base-url: ${MELHORENVIO_QUOTE_BASE_URL:}
       token: ${MELHORENVIO_TOKEN:dev-token}
       user-agent: ${MELHORENVIO_USER_AGENT:Atelie Digital (dev@example.com)}
+      labels:
+        enabled: ${MELHORENVIO_LABELS_ENABLED:false}
+        poll-ms: ${MELHORENVIO_LABELS_POLL_MS:300000}
+      sandbox-simulation:
+        enabled: ${MELHORENVIO_SANDBOX_SIMULATION_ENABLED:false}
+        post-delay: ${MELHORENVIO_SANDBOX_POST_DELAY:PT2M}
+        delivery-delay: ${MELHORENVIO_SANDBOX_DELIVERY_DELAY:PT5M}
+        poll-ms: ${MELHORENVIO_SANDBOX_POLL_MS:30000}
   product:
     reviews:
       purchase-validation-enabled: ${PRODUCT_REVIEWS_PURCHASE_VALIDATION_ENABLED:true}

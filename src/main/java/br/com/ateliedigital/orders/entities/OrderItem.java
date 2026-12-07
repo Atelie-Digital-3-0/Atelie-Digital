@@ -17,6 +17,14 @@ public class OrderItem {
     private int quantity;
     private long subtotal;
     protected OrderItem() {}
+    public Order order() { return order; }
+    public UUID productId() { return productId; }
+    public UUID skuId() { return skuId; }
+    public String productNameSnapshot() { return productNameSnapshot; }
+    public String skuSnapshot() { return skuSnapshot; }
+    public long unitPriceInCents() { return unitPriceInCents; }
+    public int quantity() { return quantity; }
+    public long subtotal() { return subtotal; }
     public OrderItem(Order order, UUID productId, UUID skuId, String name, String skuSnapshot,
                      long unitPrice, int quantity) {
         if (order == null || productId == null || name == null || name.isBlank() || unitPrice <= 0 || quantity <= 0) {
