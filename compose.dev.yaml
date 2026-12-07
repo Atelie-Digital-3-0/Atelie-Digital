@@ -1,6 +1,0 @@
-# Preserva o proxy do Vite e o WebSocket do HMR durante o desenvolvimento.
-# Uso: docker compose -f compose.yaml -f compose.dev.yaml up -d nginx
-services:
-  nginx:
-    volumes:
-      - ./infra/nginx/nginx.dev.conf:/etc/nginx/conf.d/default.conf:ro
