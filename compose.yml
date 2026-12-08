@@ -1,0 +1,75 @@
+name: atelie-core
+
+services:
+  atelie-core:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: atelie-core:local
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      SPRING_DOCKER_COMPOSE_ENABLED: "false"
+      DATABASE_URL: jdbc:postgresql://postgres:5432/${DATABASE_NAME:-atelie}
+      DATABASE_USERNAME: ${DATABASE_USERNAME:-atelie}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:?configure DATABASE_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-atelie}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?configure RABBITMQ_PASSWORD}
+      RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
+      KEYCLOAK_BASE_URL: http://keycloak:8080
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/${KEYCLOAK_REALM:-atelie}/protocol/openid-connect/certs
+      MINIO_ENDPOINT_URL: http://minio:9000
+      MINIO_PUBLIC_URL: /media
+      IA_API_BASE_URL: http://review-service:8002/api/v1
+      AUDIT_PUBLISH_ENABLED: ${AUDIT_PUBLISH_ENABLED:-true}
+      MANAGEMENT_PORT: 8081
+      DEPLOYMENT_ENVIRONMENT: ${DEPLOYMENT_ENVIRONMENT:-dev}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+    expose: ["8080", "8081"]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8081 && printf 'GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200' <&3"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    networks:
+      atelie-shared:
+        aliases: [atelie-core]
+      atelie-observability-net: {}
+
+  nginx:
+    build:
+      context: .
+      dockerfile: infra/nginx/Dockerfile
+    image: atelie-nginx:local
+    restart: unless-stopped
+    ports:
+      - "${NGINX_PORT:-80}:80"
+    volumes:
+      - ./infra/nginx/nginx.dev.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      atelie-core:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/healthz && wget -q --spider http://127.0.0.1/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      atelie-shared: {}
+      atelie-observability-net: {}
+
+networks:
+  atelie-shared:
+    name: atelie-shared
+    external: true
+  atelie-observability-net:
+    name: atelie-observability-net
+    external: true

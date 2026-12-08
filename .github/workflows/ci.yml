@@ -37,11 +37,24 @@ jobs:
       - name: Make Maven Wrapper executable
         run: chmod +x mvnw
 
-      # Roda todos os testes (unitarios + integracao com Testcontainers; o Docker ja vem no runner).
-      # O verify tambem executa o jacoco:check: falha se a cobertura ficar abaixo do minimo do pom.xml
-      # (BUNDLE: instrucoes 85% e ramos 65%; cada pacote: instrucoes 50%).
-      - name: Build, run tests and check coverage
+      - name: Validate Compose configurations
+        env:
+          CORE_IMAGE: ghcr.io/example/atelie-core:ci
+          NGINX_IMAGE: ghcr.io/example/atelie-nginx:ci
+        run: |
+          cp .env.example .env
+          docker compose --env-file .env.example -f compose.yml config -q
+          docker compose --env-file .env.example -f prod.compose.yml config -q
+
+      # Roda todos os testes (unitarios + integracao com Testcontainers; o Docker ja vem no runner)
+      - name: Build and run tests
         run: ./mvnw -B verify
+
+      - name: Build Core image
+        run: docker build --tag atelie-core:ci .
+
+      - name: Build Nginx image
+        run: docker build --tag atelie-nginx:ci --file infra/nginx/Dockerfile .
 
       - name: Upload coverage report
         if: always()
