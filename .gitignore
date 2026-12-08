@@ -31,9 +31,3 @@ build/
 
 ### VS Code ###
 .vscode/
-
-.env
-infra/nginx/.htpasswd
-infra/nginx/.admin-credentials
-
-DOC.md
