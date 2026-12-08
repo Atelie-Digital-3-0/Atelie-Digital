@@ -1,0 +1,36 @@
+# Producao: liga a infraestrutura do compose.prod.yaml ao atelie-observability (rede externa atelie-observability-net).
+# Uso: docker compose -f compose.prod.yaml -f compose.prod.observability.yaml --env-file .env up -d
+# Nenhuma porta de metricas/gestao e publicada; o Prometheus alcanca os servicos apenas pela rede interna.
+# O atelie-core de producao deve entrar na mesma rede com alias "atelie-core" e as variaveis OTEL_*/PYROSCOPE_*
+# de compose.observability.yaml (DEPLOYMENT_ENVIRONMENT=prod, deployment.environment.name=prod).
+
+networks:
+  atelie-observability:
+    name: atelie-observability-net
+    external: true
+
+services:
+  postgres:
+    command: [ "postgres", "-c", "shared_preload_libraries=pg_stat_statements" ]
+    networks: [default, atelie-observability]
+
+  postgres-monitor-init:
+    image: postgres:16
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: ${DATABASE_USERNAME:?defina DATABASE_USERNAME}
+      PGPASSWORD: ${DATABASE_PASSWORD:?defina DATABASE_PASSWORD}
+      PGDATABASE: ${DATABASE_NAME:-atelie}
+    command: [ "psql", "-v", "monitor_password=${OBS_MONITOR_PASSWORD:?defina OBS_MONITOR_PASSWORD}", "-f", "/scripts/observability-monitor.sql" ]
+    volumes:
+      - ./infra/postgres/observability-monitor.sql:/scripts/observability-monitor.sql:ro
+    restart: "no"
+
+  keycloak:
+    networks: [default, atelie-observability]
+
+  minio:
+    networks: [default, atelie-observability]
