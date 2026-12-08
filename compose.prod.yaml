@@ -1,10 +1,8 @@
 name: atelie-prod
 
-# Producao: aplicacao, infraestrutura e Nginx com HTTPS (Let's Encrypt).
-# Uso: docker compose -f compose.prod.yaml --env-file .env up -d --build
-# Antes do primeiro `up`, emita o certificado (README, secao Deploy).
+# Producao: Keycloak em modo `start` com o realm de prod (SMTP real) e Postgres dedicados.
+# Uso: docker compose -f compose.prod.yaml --env-file .env up -d
 # Variaveis marcadas com :? sao obrigatorias - o compose aborta se estiverem vazias.
-# Somente o Nginx (80/443) fica exposto; paineis administrativos escutam apenas no loopback.
 
 services:
   postgres:
@@ -50,10 +48,8 @@ services:
       KC_DB_USERNAME: keycloak
       KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?defina KEYCLOAK_DB_PASSWORD}
 
-      # Keycloak atras do Nginx, que termina o TLS.
-      KC_HOSTNAME: https://${DOMAIN:?defina DOMAIN}
-      # Console administrativo fora da internet: use um tunel SSH para a porta do loopback.
-      KC_HOSTNAME_ADMIN: http://localhost:${KEYCLOAK_PORT:-8180}
+      # Keycloak atras de um proxy reverso que termina o TLS (nginx, Caddy, Traefik...).
+      KC_HOSTNAME: "${KEYCLOAK_HOSTNAME:?defina KEYCLOAK_HOSTNAME}"
       KC_HTTP_ENABLED: "true"
       KC_PROXY_HEADERS: xforwarded
 
@@ -63,7 +59,7 @@ services:
       SMTP_FROM: ${SMTP_FROM:?defina SMTP_FROM}
       SMTP_USERNAME: ${SMTP_USERNAME:?defina SMTP_USERNAME}
       SMTP_PASSWORD: ${SMTP_PASSWORD:?defina SMTP_PASSWORD}
-      ATELIE_WEB_ORIGIN: https://${DOMAIN}
+      ATELIE_WEB_ORIGIN: ${ATELIE_WEB_ORIGIN:?defina ATELIE_WEB_ORIGIN}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?defina GOOGLE_CLIENT_ID}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?defina GOOGLE_CLIENT_SECRET}
       # /metrics e /health na porta de gestao 9000 (nao publicada): raspadas pelo atelie-observability
@@ -73,6 +69,7 @@ services:
       KC_EVENT_METRICS_USER_ENABLED: "true"
       KEYCLOAK_ROLES_CLIENT_SECRET: ${KEYCLOAK_ROLES_CLIENT_SECRET:?defina KEYCLOAK_ROLES_CLIENT_SECRET}
     ports:
+      # Apenas no loopback: exponha ao publico via proxy reverso com HTTPS.
       - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"
     volumes:
       - ./infra/keycloack/realm-atelie-prod.json:/opt/keycloak/data/import/realm-atelie.json:ro
@@ -80,42 +77,6 @@ services:
     depends_on:
       keycloak-db:
         condition: service_healthy
-
-  # Carrinhos (modulo cart). Sem expiracao das chaves: o AOF persiste os dados entre reinicios.
-  redis:
-    image: redis:7.4-alpine
-    restart: unless-stopped
-    command: [ "redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?defina REDIS_PASSWORD}" ]
-    environment:
-      # Usada pelo redis-cli do healthcheck
-      REDISCLI_AUTH: ${REDIS_PASSWORD}
-    volumes:
-      - redis-data:/data
-    healthcheck:
-      test: [ "CMD-SHELL", "redis-cli ping | grep -q PONG" ]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
-  # O hostname fixo mantem os dados do volume entre recriacoes.
-  rabbitmq:
-    image: rabbitmq:4-management-alpine
-    restart: unless-stopped
-    hostname: atelie-rabbitmq
-    environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:?defina RABBITMQ_USERNAME}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?defina RABBITMQ_PASSWORD}
-      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-/}
-    ports:
-      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
-    volumes:
-      - rabbitmq-data:/var/lib/rabbitmq
-    healthcheck:
-      test: [ "CMD", "rabbitmq-diagnostics", "-q", "ping" ]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 20s
 
   minio:
     image: cgr.dev/chainguard/minio:latest
@@ -127,15 +88,14 @@ services:
       # /minio/v2/metrics/cluster sem token: aceitavel so porque a porta fica fora da internet (rede interna/loopback)
       MINIO_PROMETHEUS_AUTH_TYPE: public
     ports:
-      # API S3 e console apenas localmente; as imagens publicas saem pelo Nginx em /media/.
+      # Mantém a API S3 e o console acessíveis apenas localmente; publique via proxy se necessário.
       - "127.0.0.1:${MINIO_PORT:-9000}:9000"
       - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
     volumes:
       - minio-storage-data:/data
 
-  # Usa a imagem do servidor porque a minio-client nao tem /bin/sh.
   minio-init:
-    image: cgr.dev/chainguard/minio:latest
+    image: cgr.dev/chainguard/minio-client:latest
     depends_on:
       - minio
     environment:
@@ -147,121 +107,7 @@ services:
         mc anonymous set download local/${MINIO_BUCKET:-atelie-media}
     restart: on-failure
 
-  atelie-core:
-    build: .
-    restart: unless-stopped
-    # Sem env_file: a aplicacao recebe so o que usa (nada de senhas de admin) e nenhum valor local do .env.
-    environment:
-      DEPLOYMENT_ENVIRONMENT: prod
-      DATABASE_URL: jdbc:postgresql://postgres:5432/${DATABASE_NAME:-atelie}
-      DATABASE_USERNAME: ${DATABASE_USERNAME}
-      DATABASE_PASSWORD: ${DATABASE_PASSWORD}
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD}
-      RABBITMQ_HOST: rabbitmq
-      RABBITMQ_PORT: 5672
-      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
-      RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
-
-      KEYCLOAK_BASE_URL: http://keycloak:8080
-      KEYCLOAK_REALM: atelie
-      # O issuer e o publico (o mesmo do navegador); somente as chaves usam o DNS interno.
-      KEYCLOAK_ISSUER_URI: https://${DOMAIN}/realms/atelie
-      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/atelie/protocol/openid-connect/certs
-      KEYCLOAK_ROLES_CLIENT_SECRET: ${KEYCLOAK_ROLES_CLIENT_SECRET}
-      CORS_ALLOWED_ORIGINS: https://${DOMAIN}
-
-      MINIO_ENDPOINT_URL: http://minio:9000
-      MINIO_PUBLIC_URL: /media
-      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
-      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
-      MINIO_BUCKET: ${MINIO_BUCKET:-atelie-media}
-
-      ABACATEPAY_TOKEN: ${ABACATEPAY_TOKEN:?defina ABACATEPAY_TOKEN}
-      ABACATEPAY_WEBHOOK_SECRET: ${ABACATEPAY_WEBHOOK_SECRET:?defina ABACATEPAY_WEBHOOK_SECRET}
-      ABACATEPAY_WEBHOOK_SIGNING_KEY: ${ABACATEPAY_WEBHOOK_SIGNING_KEY:?defina ABACATEPAY_WEBHOOK_SIGNING_KEY}
-      ABACATEPAY_DEVELOPMENT: ${ABACATEPAY_DEVELOPMENT:-false}
-      EXPECTED_PIX_FEE_CENTS: ${EXPECTED_PIX_FEE_CENTS:-80}
-
-      MELHORENVIO_BASE_URL: ${MELHORENVIO_BASE_URL:?defina MELHORENVIO_BASE_URL}
-      MELHORENVIO_QUOTE_BASE_URL: ${MELHORENVIO_QUOTE_BASE_URL:-}
-      MELHORENVIO_TOKEN: ${MELHORENVIO_TOKEN:?defina MELHORENVIO_TOKEN}
-      MELHORENVIO_USER_AGENT: ${MELHORENVIO_USER_AGENT:?defina MELHORENVIO_USER_AGENT}
-      MELHORENVIO_LABELS_ENABLED: ${MELHORENVIO_LABELS_ENABLED:-false}
-      SHIPPING_FALLBACK_AMOUNT_CENTS: ${SHIPPING_FALLBACK_AMOUNT_CENTS:-2500}
-
-      IA_API_BASE_URL: http://ia-api:8000/api/v1
-      # Ligue quando o servico de logs estiver no ar: ate la os eventos ficam pendentes na outbox.
-      AUDIT_PUBLISH_ENABLED: ${AUDIT_PUBLISH_ENABLED:-false}
-      AUDIT_CLEANUP_ENABLED: ${AUDIT_CLEANUP_ENABLED:-true}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-      keycloak:
-        condition: service_started
-      minio-init:
-        condition: service_completed_successfully
-    healthcheck:
-      test: [ "CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8081 && printf 'GET /actuator/health/readiness HTTP/1.0\r\n\r\n' >&3 && grep -q '200' <&3" ]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-      start_period: 60s
-
-  nginx:
-    image: nginx:alpine
-    restart: unless-stopped
-    # Recarrega a cada 6h para usar o certificado renovado.
-    command: [ "/bin/sh", "-c", "while :; do sleep 6h; nginx -s reload; done & exec /docker-entrypoint.sh nginx -g 'daemon off;'" ]
-    environment:
-      DOMAIN: ${DOMAIN}
-      MINIO_BUCKET: ${MINIO_BUCKET:-atelie-media}
-      NGINX_ENVSUBST_FILTER: ^(DOMAIN|MINIO_BUCKET)$$
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./infra/nginx/nginx.prod.conf.template:/etc/nginx/templates/default.conf.template:ro
-      # Build do front-end; falha se a pasta nao existir.
-      - type: bind
-        source: ${FRONT_DIST_PATH:-../atelie-front/dist}
-        target: /usr/share/nginx/html
-        read_only: true
-        bind:
-          create_host_path: false
-      - certbot-conf:/etc/letsencrypt:ro
-      - certbot-www:/var/www/certbot:ro
-    depends_on:
-      - keycloak
-      - atelie-core
-
-  # Renova o certificado. A emissao inicial e manual (README, secao Deploy).
-  certbot:
-    image: certbot/certbot:latest
-    restart: unless-stopped
-    entrypoint: [ "/bin/sh", "-c" ]
-    command:
-      - "trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $$!; done"
-    volumes:
-      - certbot-conf:/etc/letsencrypt
-      - certbot-www:/var/www/certbot
-
-# Mesmo nome do compose.yaml: os servicos de auditoria e observabilidade se conectam a esta rede.
-networks:
-  default:
-    name: atelie_default
-
 volumes:
   postgres-data:
   keycloak-db-data:
-  redis-data:
-  rabbitmq-data:
   minio-storage-data:
-  certbot-conf:
-  certbot-www:

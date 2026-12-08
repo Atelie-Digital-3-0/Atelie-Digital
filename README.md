@@ -207,31 +207,15 @@ Os detalhes estão em [`docs/observability-integration.md`](docs/observability-i
 
 ## 📦 Deploy
 
-A produção usa `compose.prod.yaml`, que sobe a aplicação, a infraestrutura e o Nginx com HTTPS. O Keycloak roda em modo `start`, com o realm de produção (`realm-atelie-prod.json`, SMTP real) e um PostgreSQL dedicado. As variáveis obrigatórias fazem o compose abortar se estiverem vazias.
-
-Antes de começar, no servidor:
-
-- Aponte o DNS do domínio para o servidor e libere as portas 80 e 443.
-- Gere o build do front-end com `VITE_KEYCLOAK_URL=https://<domínio>` e informe a pasta em `FRONT_DIST_PATH`.
-- No `.env`, defina `DOMAIN` (sem `https://`), `KEYCLOAK_DB_PASSWORD` e senhas próprias para os demais serviços.
-- Use as credenciais reais do AbacatePay, com `ABACATEPAY_DEVELOPMENT=false`, e do Melhor Envio (`MELHORENVIO_BASE_URL` de produção).
-
-Na primeira vez, emita o certificado com a porta 80 livre:
+A produção usa `compose.prod.yaml`, com o Keycloak em modo `start`, o realm de produção (`realm-atelie-prod.json`, SMTP real) e um PostgreSQL dedicado para o Keycloak. As variáveis obrigatórias fazem o compose abortar se estiverem vazias.
 
 ```bash
-docker compose -f compose.prod.yaml --env-file .env run --rm -p 80:80 --entrypoint certbot certbot \
-  certonly --standalone --cert-name <domínio> -d <domínio> --email <seu-e-mail> --agree-tos --no-eff-email
-```
-
-Depois suba tudo. O serviço `certbot` renova o certificado e o Nginx o recarrega sozinho.
-
-```bash
-docker compose -f compose.prod.yaml --env-file .env up -d --build
+docker compose -f compose.prod.yaml --env-file .env up -d
 # com observabilidade:
-docker compose -f compose.prod.yaml -f compose.prod.observability.yaml --env-file .env up -d --build
+docker compose -f compose.prod.yaml -f compose.prod.observability.yaml --env-file .env up -d
 ```
 
-Só o Nginx fica exposto à internet. Os painéis do Keycloak (8180), RabbitMQ (15672) e MinIO (9001) escutam apenas no servidor; acesse por túnel SSH, por exemplo `ssh -L 8180:127.0.0.1:8180 usuario@servidor` e abra `http://localhost:8180/admin/`.
+O Nginx (`infra/nginx`) faz o proxy da API, do Keycloak e do front-end.
 
 ## 📚 Documentação
 
