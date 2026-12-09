@@ -259,7 +259,7 @@ class ProductMappersTest {
 
         @Test
         @DisplayName("updateEntity com requisicao nula nao altera nada")
-        void updateEntityWithNullRequestIsNoOp() {
+        void variationUpdateWithNullRequestIsNoOp() {
             ProductVariationModel variation = fullVariation();
 
             variationMapper.updateEntity(null, variation);
