@@ -1,0 +1,22 @@
+# ./mvnw -B clean verify -Djacoco.minimum.bundle.branch=0.70 (08/12/2026)
+[INFO] Tests run: 1039, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- jacoco:0.8.14:check (check) @ atelie-digital ---
+[WARNING] Rule violated for bundle atelie-digital: branches covered ratio is 0.66, but expected minimum is 0.70
+[ERROR] BUILD FAILURE
+[ERROR] Failed to execute goal org.jacoco:jacoco-maven-plugin:0.8.14:check (check) on project atelie-digital: Coverage checks have not been met. See log for details. -> [Help 1]
+
+# ./mvnw -B jacoco:check@check -Djacoco.minimum.bundle.branch=0.70 -Djacoco.minimum.bundle.instruction=0.95
+[WARNING] Rule violated for bundle atelie-digital: instructions covered ratio is 0.90, but expected minimum is 0.95
+[WARNING] Rule violated for bundle atelie-digital: branches covered ratio is 0.66, but expected minimum is 0.70
+[ERROR] BUILD FAILURE
+
+# ./mvnw -B jacoco:check@check -Djacoco.minimum.package.instruction=0.75
+[WARNING] Rule violated for package br.com.ateliedigital.product.service: instructions covered ratio is 0.66, but expected minimum is 0.75
+[ERROR] BUILD FAILURE
+
+# ./mvnw -B clean verify (limites do pom.xml, commit e0c77de, 08/12/2026 23:22)
+[INFO] Tests run: 1055, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- jacoco:0.8.14:check (check) @ atelie-digital ---
+[INFO] All coverage checks have been met.
+[INFO] BUILD SUCCESS
+[INFO] Total time:  01:48 min

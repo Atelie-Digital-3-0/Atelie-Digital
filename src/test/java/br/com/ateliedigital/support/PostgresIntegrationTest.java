@@ -21,6 +21,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * <p>
  * O container e compartilhado por todas as classes de teste (singleton) e, como a configuracao do contexto e a mesma,
  * o contexto do Spring tambem e reaproveitado entre elas. Keycloak e ViaCEP sao mockados.
+ * Um Redis real (Testcontainers) tambem e registrado, pois o contexto assina um canal Redis na subida.
  * O envio de auditoria ao RabbitMQ fica desligado, salvo nos testes que sobem um broker. A limpeza periodica tambem
  * fica desligada, para nao apagar eventos durante as verificacoes; os testes dela chamam o servico diretamente.
  */
@@ -39,6 +40,11 @@ public abstract class PostgresIntegrationTest {
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
         registry.add("atelie.audit.cleanup.enabled", () -> "false");
+        // O listener de status de pagamento (OrdersCheckoutConfiguration) assina um canal Redis na subida do contexto:
+        // sem um Redis real o contexto nao sobe. Usa o mesmo container singleton dos testes do carrinho.
+        registry.add("spring.data.redis.host", RedisContainerSupport::host);
+        registry.add("spring.data.redis.port", RedisContainerSupport::port);
+        registry.add("spring.data.redis.password", () -> "");
     }
 
     @MockitoBean protected KeycloakAdminClient keycloak;

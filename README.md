@@ -173,17 +173,25 @@ Os dados trafegam em JSON com campos em `snake_case`. A pasta [`postman/`](postm
 ./mvnw verify
 ```
 
-Roda os testes unitários e os de integração. **O Docker precisa estar ativo**, porque os testes de integração usam Testcontainers (PostgreSQL). O relatório de cobertura do JaCoCo sai em `target/site/jacoco/`.
+Roda os testes unitários, de API e de integração. **O Docker precisa estar ativo**, porque os testes de integração usam Testcontainers (PostgreSQL e Redis). Use `./mvnw clean verify` depois de trocar de branch: um arquivo obsoleto em `target/classes` pode derrubar o Flyway. O relatório de cobertura do JaCoCo sai em `target/site/jacoco/`, e o build **falha** se a cobertura ficar abaixo do mínimo (`jacoco:check`: 85% de instruções e 65% de ramos no total, 50% de instruções por pacote).
 
-Teste de mutação do módulo `cart` (PIT):
+Teste de mutação dos módulos `cart` e `product` (PIT, operadores `STRONGER`):
 
 ```bash
 ./mvnw test-compile org.pitest:pitest-maven:mutationCoverage
 ```
 
-O relatório sai em `target/pit-reports/`.
+Usa só os testes unitários (não precisa de Docker): `*IntegrationTest`, `*JpaTest` e os pacotes de teste `product.integration` e `product.testsupport` ficam de fora. O build falha se o escore ficar abaixo de 93% (`mutationThreshold` no `pom.xml`). O relatório sai em `target/pit-reports/`, e o plano e os resultados estão em [`docs/testes-mutacao-produto.md`](docs/testes-mutacao-produto.md).
 
 Os testes em `src/test/java` seguem a divisão por módulo do código.
+
+Documentação de testes:
+
+- [`docs/RELATORIO_TESTES_ENTREGA_2.md`](docs/RELATORIO_TESTES_ENTREGA_2.md): relatório consolidado da 2ª entrega (plano, evidências, mutação, regressão, incidentes e resumo)
+- [`docs/plano-de-teste.md`](docs/plano-de-teste.md): plano de teste do sistema
+- [`docs/teste-de-regressao.md`](docs/teste-de-regressao.md): alteração de regra do carrinho e regressão
+- [`docs/testes-mutacao-produto.md`](docs/testes-mutacao-produto.md) e [`docs/testes-unitarios-carrinho.md`](docs/testes-unitarios-carrinho.md): testes unitários e de mutação
+- [`docs/casos-de-teste.csv`](docs/casos-de-teste.csv): lista completa de casos de teste
 
 ### 🔁 Integração contínua
 

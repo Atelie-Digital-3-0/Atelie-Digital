@@ -1,0 +1,386 @@
+# PIT - cart + product, configuracao nova, sem os testes novos (65b4646)
+MODULE cart gen= 120 killed= 118 timeout= 1 surv= 1 nocov= 0 score= 99.2% strength= 99.2% lines=176/176 (100.0%)
+MODULE product gen= 561 killed= 203 timeout= 0 surv= 87 nocov=271 score= 36.2% strength= 70.0% lines=482/887 (54.3%)
+TOTAL gen= 681 killed= 321 timeout= 1 surv= 88 nocov=271 score= 47.3% strength= 78.5%
+cart.CartManagement gen= 1 killed= 1 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+cart.config.CartConfiguration gen= 6 killed= 6 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+cart.controller.CartController gen= 9 killed= 9 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+cart.dto.CartResponses gen= 3 killed= 3 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+cart.mapper.CartMapper gen= 21 killed= 20 timeout= 0 surv= 1 nocov= 0 score= 95.2% strength= 95.2%
+cart.model.CartItem gen= 2 killed= 2 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+cart.repository.CartRepository gen= 32 killed= 31 timeout= 1 surv= 0 nocov= 0 score=100.0% strength=100.0%
+cart.service.CartService gen= 46 killed= 46 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+product.ProductManagement gen= 14 killed= 14 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+product.audit.ProductAuditTrail gen= 11 killed= 0 timeout= 0 surv= 0 nocov= 11 score= 0.0% strength= 0.0%
+product.controller.ProductController gen= 28 killed= 12 timeout= 0 surv= 5 nocov= 11 score= 42.9% strength= 70.6%
+product.favorite.controller.FavoriteController gen= 4 killed= 0 timeout= 0 surv= 0 nocov= 4 score= 0.0% strength= 0.0%
+product.favorite.service.FavoriteService gen= 10 killed= 10 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+product.integration.orders.ProductOrdersAdapter gen= 85 killed= 0 timeout= 0 surv= 0 nocov= 85 score= 0.0% strength= 0.0%
+product.mapper.ProductImageMapper gen= 3 killed= 0 timeout= 0 surv= 0 nocov= 3 score= 0.0% strength= 0.0%
+product.mapper.ProductMapper gen= 4 killed= 0 timeout= 0 surv= 3 nocov= 1 score= 0.0% strength= 0.0%
+product.mapper.ProductMapperImpl gen= 23 killed= 4 timeout= 0 surv= 4 nocov= 15 score= 17.4% strength= 50.0%
+product.mapper.ProductVariationMapperImpl gen= 50 killed= 8 timeout= 0 surv= 16 nocov= 26 score= 16.0% strength= 33.3%
+product.review.controller.ReviewController gen= 5 killed= 0 timeout= 0 surv= 0 nocov= 5 score= 0.0% strength= 0.0%
+product.review.dto.ReviewRequests gen= 6 killed= 6 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+product.review.port.NoOpPurchaseValidationAdapter gen= 1 killed= 0 timeout= 0 surv= 0 nocov= 1 score= 0.0% strength= 0.0%
+product.review.service.ReviewService gen= 59 killed= 44 timeout= 0 surv= 8 nocov= 7 score= 74.6% strength= 84.6%
+product.service.ProductService gen= 258 killed= 105 timeout= 0 surv= 51 nocov=102 score= 40.7% strength= 67.3%
+SURV cart.mapper.CartMapper#subtotal:51 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.audit.ProductAuditTrail#snapshot:38 EmptyObjectReturnValsMutator :: replaced return value with Collections.emptyMap for br/com/ateliedigital/product/audit/ProductAuditTrail::snapshot
+NO_C product.audit.ProductAuditTrail#variationUpdated:43 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.audit.ProductAuditTrail#variationUpdated:43 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.audit.ProductAuditTrail#variationUpdated:44 VoidMethodCallMutator :: removed call to br/com/ateliedigital/audit/AuditManagement::record
+NO_C product.audit.ProductAuditTrail#stockChanged:54 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.audit.ProductAuditTrail#stockChanged:54 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.audit.ProductAuditTrail#stockChanged:55 VoidMethodCallMutator :: removed call to br/com/ateliedigital/audit/AuditManagement::record
+NO_C product.audit.ProductAuditTrail#productDeleted:62 VoidMethodCallMutator :: removed call to br/com/ateliedigital/audit/AuditManagement::record
+NO_C product.audit.ProductAuditTrail#price:69 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.audit.ProductAuditTrail#price:69 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.audit.ProductAuditTrail#price:69 EmptyObjectReturnValsMutator :: replaced return value with "" for br/com/ateliedigital/product/audit/ProductAuditTrail::price
+SURV product.controller.ProductController#getById:99 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.controller.ProductController#addVariation:183 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/controller/ProductController::addVariation
+NO_C product.controller.ProductController#delete:204 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/service/ProductService::deleteProduct
+NO_C product.controller.ProductController#delete:206 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/controller/ProductController::delete
+NO_C product.controller.ProductController#uploadImage:259 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/service/ProductService::uploadImage
+NO_C product.controller.ProductController#uploadImage:261 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/controller/ProductController::uploadImage
+NO_C product.controller.ProductController#deleteImage:285 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/service/ProductService::deleteImage
+NO_C product.controller.ProductController#deleteImage:287 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/controller/ProductController::deleteImage
+SURV product.controller.ProductController#addImages:303 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/controller/ProductController::addImages
+SURV product.controller.ProductController#search:359 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.controller.ProductController#getFavoriteProducts:372 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/controller/ProductController::getFavoriteProducts
+SURV product.controller.ProductController#resolveOptionalAccountId:378 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.controller.ProductController#resolveOptionalAccountId:378 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+SURV product.controller.ProductController#resolveOptionalAccountId:378 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.controller.ProductController#resolveOptionalAccountId:378 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.controller.ProductController#resolveOptionalAccountId:381 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/controller/ProductController::resolveOptionalAccountId
+NO_C product.favorite.controller.FavoriteController#addFavorite:42 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/favorite/controller/FavoriteController::addFavorite
+NO_C product.favorite.controller.FavoriteController#removeFavorite:52 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/favorite/service/FavoriteService::removeFavorite
+NO_C product.favorite.controller.FavoriteController#removeFavorite:53 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/favorite/controller/FavoriteController::removeFavorite
+NO_C product.favorite.controller.FavoriteController#listFavorites:62 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/favorite/controller/FavoriteController::listFavorites
+NO_C product.integration.orders.ProductOrdersAdapter#find:46 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#find:46 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#lambda$find$0:47 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/integration/orders/ProductOrdersAdapter::lambda$find$0
+NO_C product.integration.orders.ProductOrdersAdapter#lambda$find$0:52 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#lambda$find$0:52 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#lambda$find$0:52 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#lambda$find$0:52 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#find:59 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#find:59 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#find:60 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/integration/orders/ProductOrdersAdapter::find
+NO_C product.integration.orders.ProductOrdersAdapter#reserve:68 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#reserve:68 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#reserve:69 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#reserve:69 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#reserve:69 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#reserve:69 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#lambda$reserve$0:82 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/integration/orders/ProductOrdersAdapter::lambda$reserve$0
+NO_C product.integration.orders.ProductOrdersAdapter#lambda$reserve$0:83 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#lambda$reserve$0:83 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#lambda$reserve$0:83 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#lambda$reserve$0:83 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#reserve:85 ConditionalsBoundaryMutator :: changed conditional boundary
+NO_C product.integration.orders.ProductOrdersAdapter#reserve:85 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#reserve:85 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#reserve:85 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#reserve:85 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#reserve:85 RemoveConditionalMutator_ORDER_ELSE :: removed conditional - replaced comparison check with false
+NO_C product.integration.orders.ProductOrdersAdapter#reserve:85 RemoveConditionalMutator_ORDER_IF :: removed conditional - replaced comparison check with true
+NO_C product.integration.orders.ProductOrdersAdapter#reserve:94 IncrementsMutator :: Changed increment from 1 to -1
+NO_C product.integration.orders.ProductOrdersAdapter#reserve:97 MathMutator :: Replaced integer subtraction with addition
+NO_C product.integration.orders.ProductOrdersAdapter#reserve:97 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/audit/ProductAuditTrail::stockChanged
+NO_C product.integration.orders.ProductOrdersAdapter#confirm:110 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#confirm:110 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#confirm:110 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#confirm:110 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#confirm:113 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#confirm:113 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#release:122 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#release:122 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#release:124 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#release:124 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#release:124 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#release:124 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#release:125 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#release:125 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#lambda$release$0:130 EmptyObjectReturnValsMutator :: replaced Integer return value with 0 for br/com/ateliedigital/product/integration/orders/ProductOrdersAdapter::lambda$release$0
+NO_C product.integration.orders.ProductOrdersAdapter#release:132 MathMutator :: Replaced integer subtraction with addition
+NO_C product.integration.orders.ProductOrdersAdapter#release:132 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/audit/ProductAuditTrail::stockChanged
+NO_C product.integration.orders.ProductOrdersAdapter#normalize:141 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#normalize:141 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#normalize:141 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#normalize:141 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#normalize:141 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#normalize:141 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#lambda$normalize$0:144 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#lambda$normalize$0:144 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#lambda$normalize$0:144 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#lambda$normalize$0:144 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#lambda$normalize$0:144 BooleanTrueReturnValsMutator :: replaced boolean return with true for br/com/ateliedigital/product/integration/orders/ProductOrdersAdapter::lambda$normalize$0
+NO_C product.integration.orders.ProductOrdersAdapter#normalize:144 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#normalize:144 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#lambda$normalize$0:145 ConditionalsBoundaryMutator :: changed conditional boundary
+NO_C product.integration.orders.ProductOrdersAdapter#lambda$normalize$0:145 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#lambda$normalize$0:145 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#lambda$normalize$0:145 RemoveConditionalMutator_ORDER_ELSE :: removed conditional - replaced comparison check with false
+NO_C product.integration.orders.ProductOrdersAdapter#lambda$normalize$0:145 RemoveConditionalMutator_ORDER_IF :: removed conditional - replaced comparison check with true
+NO_C product.integration.orders.ProductOrdersAdapter#normalize:152 VoidMethodCallMutator :: removed call to java/util/stream/Stream::forEach
+NO_C product.integration.orders.ProductOrdersAdapter#normalize:155 EmptyObjectReturnValsMutator :: replaced return value with Collections.emptyMap for br/com/ateliedigital/product/integration/orders/ProductOrdersAdapter::normalize
+NO_C product.integration.orders.ProductOrdersAdapter#reservationState:159 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#reservationState:159 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#lambda$reservationState$0:161 EmptyObjectReturnValsMutator :: replaced return value with "" for br/com/ateliedigital/product/integration/orders/ProductOrdersAdapter::lambda$reservationState$0
+NO_C product.integration.orders.ProductOrdersAdapter#reservationState:161 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#reservationState:161 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#reservationState:162 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#reservationState:162 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#reservationState:162 EmptyObjectReturnValsMutator :: replaced return value with "" for br/com/ateliedigital/product/integration/orders/ProductOrdersAdapter::reservationState
+NO_C product.integration.orders.ProductOrdersAdapter#lambda$reservationItems$0:172 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/integration/orders/ProductOrdersAdapter::lambda$reservationItems$0
+NO_C product.integration.orders.ProductOrdersAdapter#reservationItems:174 VoidMethodCallMutator :: removed call to java/util/List::forEach
+NO_C product.integration.orders.ProductOrdersAdapter#reservationItems:175 EmptyObjectReturnValsMutator :: replaced return value with Collections.emptyMap for br/com/ateliedigital/product/integration/orders/ProductOrdersAdapter::reservationItems
+NO_C product.integration.orders.ProductOrdersAdapter#cents:179 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#cents:179 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#cents:180 PrimitiveReturnsMutator :: replaced long return with 0 for br/com/ateliedigital/product/integration/orders/ProductOrdersAdapter::cents
+NO_C product.integration.orders.ProductOrdersAdapter#scaledInt:184 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.integration.orders.ProductOrdersAdapter#scaledInt:184 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.integration.orders.ProductOrdersAdapter#scaledInt:185 PrimitiveReturnsMutator :: replaced int return with 0 for br/com/ateliedigital/product/integration/orders/ProductOrdersAdapter::scaledInt
+NO_C product.mapper.ProductImageMapper#toResponse:20 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.mapper.ProductImageMapper#toResponse:20 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.mapper.ProductImageMapper#toResponse:24 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/mapper/ProductImageMapper::toResponse
+SURV product.mapper.ProductMapper#linkVariations:53 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+SURV product.mapper.ProductMapper#linkVariations:53 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+SURV product.mapper.ProductMapper#linkVariations:54 VoidMethodCallMutator :: removed call to java/util/List::forEach
+NO_C product.mapper.ProductMapper#lambda$linkVariations$0:55 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductVariationModel::setProduct
+NO_C product.mapper.ProductMapperImpl#toEntity:28 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.mapper.ProductMapperImpl#toEntity:28 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.mapper.ProductMapperImpl#toEntity:34 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductModel::setName
+NO_C product.mapper.ProductMapperImpl#toEntity:35 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductModel::setDescription
+NO_C product.mapper.ProductMapperImpl#toEntity:36 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductModel::setVariations
+NO_C product.mapper.ProductMapperImpl#toEntity:38 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/mapper/ProductMapperImpl::linkVariations
+NO_C product.mapper.ProductMapperImpl#toEntity:40 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/mapper/ProductMapperImpl::toEntity
+NO_C product.mapper.ProductMapperImpl#toResponse:45 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.mapper.ProductMapperImpl#toResponse:45 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.mapper.ProductMapperImpl#toResponse:68 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/mapper/ProductMapperImpl::toResponse
+SURV product.mapper.ProductMapperImpl#updateEntity:73 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+SURV product.mapper.ProductMapperImpl#updateEntity:77 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+SURV product.mapper.ProductMapperImpl#updateEntity:80 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.mapper.ProductMapperImpl#updateEntity:81 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductModel::setDescription
+SURV product.mapper.ProductMapperImpl#updateEntity:84 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/mapper/ProductMapperImpl::linkVariations
+NO_C product.mapper.ProductMapperImpl#productVariationRequestListToProductVariationModelList:88 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.mapper.ProductMapperImpl#productVariationRequestListToProductVariationModelList:88 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.mapper.ProductMapperImpl#productVariationRequestListToProductVariationModelList:89 EmptyObjectReturnValsMutator :: replaced return value with Collections.emptyList for br/com/ateliedigital/product/mapper/ProductMapperImpl::productVariationRequestListToProductVariationModelList
+NO_C product.mapper.ProductMapperImpl#productVariationRequestListToProductVariationModelList:97 EmptyObjectReturnValsMutator :: replaced return value with Collections.emptyList for br/com/ateliedigital/product/mapper/ProductMapperImpl::productVariationRequestListToProductVariationModelList
+NO_C product.mapper.ProductVariationMapperImpl#toEntity:23 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.mapper.ProductVariationMapperImpl#toEntity:23 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.mapper.ProductVariationMapperImpl#toEntity:29 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.mapper.ProductVariationMapperImpl#toEntity:29 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.mapper.ProductVariationMapperImpl#toEntity:30 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductVariationModel::setPrimary
+NO_C product.mapper.ProductVariationMapperImpl#toEntity:32 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductVariationModel::setPrice
+NO_C product.mapper.ProductVariationMapperImpl#toEntity:33 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductVariationModel::setWeight
+NO_C product.mapper.ProductVariationMapperImpl#toEntity:34 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductVariationModel::setLength
+NO_C product.mapper.ProductVariationMapperImpl#toEntity:35 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductVariationModel::setWidth
+NO_C product.mapper.ProductVariationMapperImpl#toEntity:36 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductVariationModel::setHeight
+NO_C product.mapper.ProductVariationMapperImpl#toEntity:37 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductVariationModel::setSku
+NO_C product.mapper.ProductVariationMapperImpl#toEntity:38 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductVariationModel::setStock
+NO_C product.mapper.ProductVariationMapperImpl#toEntity:39 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductVariationModel::setColor
+NO_C product.mapper.ProductVariationMapperImpl#toEntity:40 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductVariationModel::setSize
+NO_C product.mapper.ProductVariationMapperImpl#toEntity:42 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/mapper/ProductVariationMapperImpl::toEntity
+NO_C product.mapper.ProductVariationMapperImpl#toResponse:47 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.mapper.ProductVariationMapperImpl#toResponse:47 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.mapper.ProductVariationMapperImpl#toResponse:83 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/mapper/ProductVariationMapperImpl::toResponse
+SURV product.mapper.ProductVariationMapperImpl#updateEntity:88 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+SURV product.mapper.ProductVariationMapperImpl#updateEntity:92 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+SURV product.mapper.ProductVariationMapperImpl#updateEntity:95 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+SURV product.mapper.ProductVariationMapperImpl#updateEntity:95 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.mapper.ProductVariationMapperImpl#updateEntity:96 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductVariationModel::setWeight
+SURV product.mapper.ProductVariationMapperImpl#updateEntity:98 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+SURV product.mapper.ProductVariationMapperImpl#updateEntity:98 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.mapper.ProductVariationMapperImpl#updateEntity:99 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductVariationModel::setLength
+SURV product.mapper.ProductVariationMapperImpl#updateEntity:101 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+SURV product.mapper.ProductVariationMapperImpl#updateEntity:101 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.mapper.ProductVariationMapperImpl#updateEntity:102 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductVariationModel::setWidth
+SURV product.mapper.ProductVariationMapperImpl#updateEntity:104 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+SURV product.mapper.ProductVariationMapperImpl#updateEntity:104 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.mapper.ProductVariationMapperImpl#updateEntity:105 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductVariationModel::setHeight
+SURV product.mapper.ProductVariationMapperImpl#updateEntity:107 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.mapper.ProductVariationMapperImpl#updateEntity:108 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductVariationModel::setSku
+SURV product.mapper.ProductVariationMapperImpl#updateEntity:110 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+SURV product.mapper.ProductVariationMapperImpl#updateEntity:113 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.mapper.ProductVariationMapperImpl#updateEntity:114 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductVariationModel::setColor
+SURV product.mapper.ProductVariationMapperImpl#updateEntity:116 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+SURV product.mapper.ProductVariationMapperImpl#updateEntity:116 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.mapper.ProductVariationMapperImpl#updateEntity:117 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductVariationModel::setSize
+SURV product.mapper.ProductVariationMapperImpl#updateEntity:119 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.mapper.ProductVariationMapperImpl#updateEntity:120 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductVariationModel::setPrimary
+NO_C product.review.controller.ReviewController#createReview:47 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/review/controller/ReviewController::createReview
+NO_C product.review.controller.ReviewController#listReviews:55 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/review/controller/ReviewController::listReviews
+NO_C product.review.controller.ReviewController#updateReview:66 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/review/controller/ReviewController::updateReview
+NO_C product.review.controller.ReviewController#deleteReview:76 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/review/service/ReviewService::deleteReview
+NO_C product.review.controller.ReviewController#deleteReview:77 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/review/controller/ReviewController::deleteReview
+NO_C product.review.port.NoOpPurchaseValidationAdapter#hasPurchasedAndReceivedProduct:19 BooleanFalseReturnValsMutator :: replaced boolean return with false for br/com/ateliedigital/product/review/port/NoOpPurchaseValidationAdapter::hasPurchasedAndReceivedProduct
+SURV product.review.service.ReviewService#lambda$createReview$0:86 BooleanTrueReturnValsMutator :: replaced boolean return with true for br/com/ateliedigital/product/review/service/ReviewService::lambda$createReview$0
+NO_C product.review.service.ReviewService#lambda$createReview$1:87 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/review/service/ReviewService::lambda$createReview$1
+SURV product.review.service.ReviewService#createReview:93 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/review/entity/ReviewModel::setVariationId
+SURV product.review.service.ReviewService#listReviews:110 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.review.service.ReviewService#lambda$updateReview$0:140 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/review/service/ReviewService::lambda$updateReview$0
+NO_C product.review.service.ReviewService#lambda$findActiveProduct$0:165 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/review/service/ReviewService::lambda$findActiveProduct$0
+SURV product.review.service.ReviewService#lambda$variantName$0:182 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+SURV product.review.service.ReviewService#lambda$variantName$0:182 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+SURV product.review.service.ReviewService#lambda$variantName$0:182 BooleanTrueReturnValsMutator :: replaced boolean return with true for br/com/ateliedigital/product/review/service/ReviewService::lambda$variantName$0
+SURV product.review.service.ReviewService#variantName:184 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.review.service.ReviewService#variantName:184 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.review.service.ReviewService#variantName:184 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.review.service.ReviewService#variantName:184 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.review.service.ReviewService#variantName:184 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+SURV product.review.service.ReviewService#toResponse:195 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+SURV product.service.ProductService#createProduct:145 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+SURV product.service.ProductService#createProduct:145 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+SURV product.service.ProductService#lambda$createProduct$1:147 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+SURV product.service.ProductService#lambda$createProduct$1:147 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+SURV product.service.ProductService#lambda$createProduct$1:148 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+SURV product.service.ProductService#createProduct:150 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#createProduct:151 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/service/ProductService::validateImageAssignments
+SURV product.service.ProductService#createProduct:155 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductModel::setStoreId
+SURV product.service.ProductService#createProduct:162 VoidMethodCallMutator :: removed call to java/util/List::forEach
+SURV product.service.ProductService#lambda$createProduct$2:163 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductVariationModel::setProduct
+SURV product.service.ProductService#createProduct:168 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#createProduct:169 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#createProduct:169 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#createProduct:171 ConditionalsBoundaryMutator :: changed conditional boundary
+NO_C product.service.ProductService#createProduct:171 RemoveConditionalMutator_ORDER_ELSE :: removed conditional - replaced comparison check with false
+NO_C product.service.ProductService#createProduct:171 RemoveConditionalMutator_ORDER_IF :: removed conditional - replaced comparison check with true
+NO_C product.service.ProductService#createProduct:175 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#createProduct:175 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#createProduct:175 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#createProduct:175 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#lambda$createProduct$3:195 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/service/ProductService::lambda$createProduct$3
+NO_C product.service.ProductService#validateImageAssignments:214 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#validateImageAssignments:214 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#validateImageAssignments:223 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#validateImageAssignments:223 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#validateImageAssignments:227 ConditionalsBoundaryMutator :: changed conditional boundary
+NO_C product.service.ProductService#validateImageAssignments:227 ConditionalsBoundaryMutator :: changed conditional boundary
+NO_C product.service.ProductService#validateImageAssignments:227 RemoveConditionalMutator_ORDER_ELSE :: removed conditional - replaced comparison check with false
+NO_C product.service.ProductService#validateImageAssignments:227 RemoveConditionalMutator_ORDER_ELSE :: removed conditional - replaced comparison check with false
+NO_C product.service.ProductService#validateImageAssignments:227 RemoveConditionalMutator_ORDER_IF :: removed conditional - replaced comparison check with true
+NO_C product.service.ProductService#validateImageAssignments:227 RemoveConditionalMutator_ORDER_IF :: removed conditional - replaced comparison check with true
+NO_C product.service.ProductService#validateImageAssignments:232 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#validateImageAssignments:232 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#validateImageAssignments:240 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#validateImageAssignments:240 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+SURV product.service.ProductService#getProductById:266 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#getProductById:266 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+SURV product.service.ProductService#getProductById:266 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#getProductById:266 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#addVariation:314 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/service/ProductService::validateProductOwnership
+NO_C product.service.ProductService#addVariation:315 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/service/ProductService::validateSku
+NO_C product.service.ProductService#addVariation:316 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#addVariation:316 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#addVariation:317 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/service/ProductService::removePrimaryFromOtherVariations
+NO_C product.service.ProductService#addVariation:320 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductVariationModel::setProduct
+NO_C product.service.ProductService#addVariation:322 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#addVariation:322 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#addVariation:322 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#addVariation:322 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#addVariation:325 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/service/ProductService::addVariation
+NO_C product.service.ProductService#lambda$updateVariation$0:366 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/service/ProductService::lambda$updateVariation$0
+SURV product.service.ProductService#updateVariation:377 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#updateVariation:378 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#updateVariation:378 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#updateVariation:379 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/service/ProductService::validateSku
+SURV product.service.ProductService#updateVariation:382 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+SURV product.service.ProductService#updateVariation:382 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#updateVariation:383 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/service/ProductService::removePrimaryFromOtherVariations
+SURV product.service.ProductService#updateVariation:387 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+SURV product.service.ProductService#replaceImagesIfProvided:416 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+SURV product.service.ProductService#lambda$replaceImagesIfProvided$0:421 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+SURV product.service.ProductService#lambda$replaceImagesIfProvided$0:421 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+SURV product.service.ProductService#lambda$replaceImagesIfProvided$0:421 BooleanTrueReturnValsMutator :: replaced boolean return with true for br/com/ateliedigital/product/service/ProductService::lambda$replaceImagesIfProvided$0
+SURV product.service.ProductService#replaceImagesIfProvided:423 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+SURV product.service.ProductService#replaceImagesIfProvided:427 ConditionalsBoundaryMutator :: changed conditional boundary
+SURV product.service.ProductService#replaceImagesIfProvided:427 RemoveConditionalMutator_ORDER_ELSE :: removed conditional - replaced comparison check with false
+SURV product.service.ProductService#deleteVariation:514 ConditionalsBoundaryMutator :: changed conditional boundary
+SURV product.service.ProductService#deleteVariation:514 RemoveConditionalMutator_ORDER_ELSE :: removed conditional - replaced comparison check with false
+SURV product.service.ProductService#deleteVariation:520 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#lambda$deleteVariation$1:524 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/service/ProductService::lambda$deleteVariation$1
+SURV product.service.ProductService#addImages:556 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+SURV product.service.ProductService#addImages:556 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+SURV product.service.ProductService#addImages:595 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/service/ProductService::registerRollbackCleanup
+SURV product.service.ProductService#addImages:598 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductImageModel::setVariation
+SURV product.service.ProductService#addImages:599 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductImageModel::setStorageKey
+SURV product.service.ProductService#addImages:600 MathMutator :: Replaced integer addition with subtraction
+SURV product.service.ProductService#addImages:600 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductImageModel::setDisplayOrder
+NO_C product.service.ProductService#addImages:613 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/service/ProductService::cleanupUploadedObjects
+NO_C product.service.ProductService#uploadImage:629 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/service/ProductService::validateProductOwnership
+NO_C product.service.ProductService#lambda$uploadImage$0:636 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/service/ProductService::lambda$uploadImage$0
+NO_C product.service.ProductService#lambda$deleteImage$0:666 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/service/ProductService::lambda$deleteImage$0
+SURV product.service.ProductService#deleteImage:669 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+SURV product.service.ProductService#deleteImage:670 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#deleteImage:691 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#deleteImage:691 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#deleteImage:691 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#deleteImage:691 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#deleteImage:698 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/service/ProductService::validateProductOwnership
+NO_C product.service.ProductService#lambda$deleteImage$1:704 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/service/ProductService::lambda$deleteImage$1
+NO_C product.service.ProductService#deleteImage:707 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#deleteImage:707 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#deleteImage:712 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/service/ProductService::deleteImage
+SURV product.service.ProductService#findActiveProduct:722 VoidMethodCallMutator :: removed call to br/com/ateliedigital/store/StoreManagement::validateActiveStore
+SURV product.service.ProductService#validateSku:745 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+SURV product.service.ProductService#validateSku:745 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#validateSku:757 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#validateSku:757 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#validateSku:757 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#validateSku:757 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#validateSku:759 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#validateSku:759 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#removePrimaryFromOtherVariations:774 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#removePrimaryFromOtherVariations:774 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#removePrimaryFromOtherVariations:775 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#removePrimaryFromOtherVariations:775 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#removePrimaryFromOtherVariations:776 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductVariationModel::setPrimary
+SURV product.service.ProductService#enqueueObjectDeletion:847 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+SURV product.service.ProductService#enqueueObjectDeletion:847 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#lambda$findActiveVariation$0:871 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/service/ProductService::lambda$findActiveVariation$0
+SURV product.service.ProductService#findActiveVariation:874 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+SURV product.service.ProductService#normalizeImageDisplayOrders:885 RemoveConditionalMutator_ORDER_ELSE :: removed conditional - replaced comparison check with false
+NO_C product.service.ProductService#normalizeImageDisplayOrders:886 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#normalizeImageDisplayOrders:886 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#normalizeImageDisplayOrders:887 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/model/ProductImageModel::setDisplayOrder
+SURV product.service.ProductService#normalizeImageDisplayOrders:891 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+SURV product.service.ProductService#normalizeImageDisplayOrders:891 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#indexEquals:897 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#indexEquals:897 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#indexEquals:897 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#indexEquals:897 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#indexEquals:897 BooleanTrueReturnValsMutator :: replaced boolean return with true for br/com/ateliedigital/product/service/ProductService::indexEquals
+NO_C product.service.ProductService#cleanupUploadedObjects:906 VoidMethodCallMutator :: removed call to br/com/ateliedigital/storage/service/StorageService::delete
+NO_C product.service.ProductService#cleanupUploadedObjects:908 VoidMethodCallMutator :: removed call to java/lang/RuntimeException::addSuppressed
+SURV product.service.ProductService#registerRollbackCleanup:914 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#registerRollbackCleanup:918 VoidMethodCallMutator :: removed call to org/springframework/transaction/support/TransactionSynchronizationManager::registerSynchronization
+SURV product.service.ProductService#searchProducts:967 ConditionalsBoundaryMutator :: changed conditional boundary
+SURV product.service.ProductService#searchProducts:972 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+SURV product.service.ProductService#lambda$searchProducts$0:981 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+SURV product.service.ProductService#lambda$searchProducts$0:981 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#getProductsByIds:994 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#getProductsByIds:994 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#getProductsByIds:994 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#getProductsByIds:994 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#getProductsByIds:995 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/service/ProductService::getProductsByIds
+NO_C product.service.ProductService#lambda$getProductsByIds$0:1001 BooleanFalseReturnValsMutator :: replaced boolean return with false for br/com/ateliedigital/product/service/ProductService::lambda$getProductsByIds$0
+NO_C product.service.ProductService#lambda$getProductsByIds$0:1001 BooleanTrueReturnValsMutator :: replaced boolean return with true for br/com/ateliedigital/product/service/ProductService::lambda$getProductsByIds$0
+NO_C product.service.ProductService#lambda$getProductsByIds$1:1006 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/service/ProductService::lambda$getProductsByIds$1
+NO_C product.service.ProductService#lambda$getProductsByIds$1:1008 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#lambda$getProductsByIds$1:1008 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#getProductsByIds:1012 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/service/ProductService::getProductsByIds
+SURV product.service.ProductService#resolveFavoritedProductIds:1016 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#resolveFavoritedProductIds:1016 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#resolveFavoritedProductIds:1016 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+SURV product.service.ProductService#resolveFavoritedProductIds:1016 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#resolveFavoritedProductIds:1016 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#resolveFavoritedProductIds:1016 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService#resolveFavoritedProductIds:1022 EmptyObjectReturnValsMutator :: replaced return value with Collections.emptySet for br/com/ateliedigital/product/service/ProductService::resolveFavoritedProductIds
+NO_C product.service.ProductService#isStoreActive:1027 VoidMethodCallMutator :: removed call to br/com/ateliedigital/store/StoreManagement::validateActiveStore
+NO_C product.service.ProductService#isStoreActive:1028 BooleanFalseReturnValsMutator :: replaced boolean return with false for br/com/ateliedigital/product/service/ProductService::isStoreActive
+NO_C product.service.ProductService#isStoreActive:1030 BooleanTrueReturnValsMutator :: replaced boolean return with true for br/com/ateliedigital/product/service/ProductService::isStoreActive
+NO_C product.service.ProductService$1#afterCompletion:922 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService$1#afterCompletion:922 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.service.ProductService$1#afterCompletion:924 VoidMethodCallMutator :: removed call to br/com/ateliedigital/storage/service/StorageService::delete

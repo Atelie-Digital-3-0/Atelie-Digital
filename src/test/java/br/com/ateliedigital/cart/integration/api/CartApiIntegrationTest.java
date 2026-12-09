@@ -146,19 +146,42 @@ class CartApiIntegrationTest extends RedisIntegrationTest {
     // ------------------------------------------------------------ integridade
 
     @Test
-    @DisplayName("Item not added because the product does not exist, the id is not a variation or stock is insufficient")
+    @DisplayName("Item not added because the product does not exist or the id is not a variation; "
+            + "quantity above stock is adjusted to it and rejected only when the item already has all the stock")
     void addValidatesProductIntegrity() throws Exception {
         TestUser user = completedUser();
         products.put(UUID.fromString(V10), product(V10, "49.90", 2));
 
         addItem(user, V99, 1).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Product not found"));
-        addItem(user, V10, 3).andExpect(status().isConflict())
+        addItem(user, V10, 3).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.quantity").value(2));
+        addItem(user, V10, 1).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("Insufficient stock: only 2 units available"));
         addItem(user, V10, 100).andExpect(status().isConflict());
         addItem(user, "not-a-uuid", 1).andExpect(status().isNotFound());
 
-        mockMvc.perform(get(URL).with(user.client())).andExpect(jsonPath("$.items", hasSize(0)));
+        mockMvc.perform(get(URL).with(user.client()))
+                .andExpect(jsonPath("$.items", hasSize(1)))
+                .andExpect(jsonPath("$.items[0].quantity").value(2));
+    }
+
+    @Test
+    @DisplayName("Quantity above the per-item limit (99) is adjusted to it; at the limit, adding is rejected")
+    void addAdjustsToPerItemLimit() throws Exception {
+        TestUser user = completedUser();
+        products.put(UUID.fromString(V10), product(V10, "1.00", 500));
+
+        addItem(user, V10, 98).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.quantity").value(98));
+        addItem(user, V10, 5).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.quantity").value(99));
+        addItem(user, V10, 1).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("Quantity per item cannot exceed 99"));
+
+        mockMvc.perform(get(URL).with(user.client()))
+                .andExpect(jsonPath("$.items[0].quantity").value(99))
+                .andExpect(jsonPath("$.total_quantity").value(99));
     }
 
     @Test

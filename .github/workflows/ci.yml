@@ -37,8 +37,10 @@ jobs:
       - name: Make Maven Wrapper executable
         run: chmod +x mvnw
 
-      # Roda todos os testes (unitarios + integracao com Testcontainers; o Docker ja vem no runner)
-      - name: Build and run tests
+      # Roda todos os testes (unitarios + integracao com Testcontainers; o Docker ja vem no runner).
+      # O verify tambem executa o jacoco:check: falha se a cobertura ficar abaixo do minimo do pom.xml
+      # (BUNDLE: instrucoes 85% e ramos 65%; cada pacote: instrucoes 50%).
+      - name: Build, run tests and check coverage
         run: ./mvnw -B verify
 
       - name: Upload coverage report
@@ -49,8 +51,8 @@ jobs:
           path: target/site/jacoco/
           if-no-files-found: ignore
 
-      # Teste de mutacao do modulo cart (so testes unitarios; configuracao no pom.xml)
-      - name: Mutation testing (cart)
+      # Teste de mutacao dos modulos cart e product (so testes unitarios; configuracao e limite no pom.xml)
+      - name: Mutation testing (cart + product)
         if: always()
         run: ./mvnw -B test-compile org.pitest:pitest-maven:mutationCoverage
 
