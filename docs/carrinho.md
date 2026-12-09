@@ -189,7 +189,7 @@ Para rodar só os testes do carrinho:
         -H 'Content-Type: application/json' -d '{"product_variant_id":"<uuid-da-variacao>","quantity":2}'
    curl localhost:8080/api/carts -H "Authorization: Bearer $TOKEN"
    ```
-7. Coleções Postman: `postman/atelie-carrinho.postman_collection.json` (fluxo completo do carrinho, que cria o próprio produto, e a pasta "6. Catálogo real refletido no carrinho", que exclui uma variação e confere a remoção) e a pasta **"7. Carrinho (CLIENT/ARTISAN)"** de `postman/atelie-digital.postman_collection.json`, que usa a variação `product_variation_id` criada na pasta 6.
+7. Coleção Postman: pasta **"Cart"** (subpastas "Sucesso" e "Erros") de `postman/atelie-digital.postman_collection.json`, que usa a variação `product_variation_id` criada em "Product > Sucesso".
 8. Para inspecionar o Redis: `redis-cli HGETALL cart:<sub-do-jwt>` e `redis-cli TTL cart:<sub>` (deve dar `-1`).
 
 ## Status e pendências

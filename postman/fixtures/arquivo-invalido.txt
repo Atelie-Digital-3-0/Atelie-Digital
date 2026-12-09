@@ -1,0 +1,1 @@
+Arquivo que nao e imagem, usado nos testes de erro de upload.
