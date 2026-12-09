@@ -141,24 +141,28 @@ class CartServiceTest {
             assertThat(response.updatedAt()).isEqualTo(NOW);
         }
 
-        /** Valor-limite do maximo por item (10), com estoque folgado para isolar a regra. */
-        @ParameterizedTest(name = "[{index}] no carrinho={0} + pedido={1} -> aceito={2}")
+        /**
+         * Valor-limite do maximo por item (10), com estoque folgado para isolar a regra. A soma que passa do limite e
+         * ajustada a ele; so recusa quando o item ja esta no limite. {@code esperado = -1} indica recusa.
+         */
+        @ParameterizedTest(name = "[{index}] no carrinho={0} + pedido={1} -> quantidade={2}")
         @CsvSource({
-                "0, 1,  true",    // minimo valido
-                "0, 10, true",    // exatamente no limite
-                "0, 11, false",   // limite + 1
-                "9, 1,  true",    // soma exatamente no limite
-                "9, 2,  false",   // soma no limite + 1
-                "10, 1, false"    // item ja no limite
+                "0, 1,  1",      // minimo valido
+                "0, 9,  9",      // limite - 1
+                "0, 10, 10",     // exatamente no limite
+                "0, 11, 10",     // limite + 1: ajustado ao limite
+                "9, 1,  10",     // soma exatamente no limite
+                "9, 2,  10",     // soma no limite + 1: ajustada
+                "10, 1, -1"      // item ja no limite: recusa
         })
-        @DisplayName("Limite de quantidade por item (max = 10)")
-        void quantityPerItemLimitBoundaries(int inCart, int requested, boolean accepted) {
+        @DisplayName("Limite de quantidade por item (max = 10): ajusta ao limite e so recusa quando ja esta nele")
+        void quantityPerItemLimitBoundaries(int inCart, int requested, int expected) {
             available(V7, "10.00", 1_000);
             simulateSave(inCart == 0 ? null : item(V7, inCart, "10.00"), inCart == 0 ? 0 : 1);
 
-            if (accepted) {
+            if (expected >= 0) {
                 assertThat(service.addItem(USER, new AddCartItemRequest(V7, requested)).quantity())
-                        .isEqualTo(inCart + requested);
+                        .isEqualTo(expected);
             } else {
                 assertThatThrownBy(() -> service.addItem(USER, new AddCartItemRequest(V7, requested)))
                         .isInstanceOf(VioletedRule.class)
@@ -166,22 +170,28 @@ class CartServiceTest {
             }
         }
 
-        /** Valor-limite do estoque (5), sempre abaixo do maximo por item para isolar a regra. */
-        @ParameterizedTest(name = "[{index}] estoque=5, no carrinho={0} + pedido={1} -> aceito={2}")
+        /**
+         * Valor-limite do estoque (5), sempre abaixo do maximo por item para isolar a regra. A soma que passa do
+         * estoque e ajustada a ele; so recusa quando o item ja tem todo o estoque. {@code esperado = -1} indica recusa.
+         */
+        @ParameterizedTest(name = "[{index}] estoque=5, no carrinho={0} + pedido={1} -> quantidade={2}")
         @CsvSource({
-                "0, 5, true",     // pedido = estoque
-                "0, 6, false",    // pedido = estoque + 1
-                "3, 2, true",     // soma = estoque
-                "3, 3, false"     // soma = estoque + 1
+                "0, 5, 5",      // pedido = estoque
+                "0, 6, 5",      // pedido = estoque + 1: ajustado
+                "3, 2, 5",      // soma = estoque
+                "3, 3, 5",      // soma = estoque + 1: ajustada
+                "4, 1, 5",      // estoque - 1 no carrinho: cabe a ultima unidade
+                "5, 1, -1",     // item ja com todo o estoque: recusa
+                "6, 1, -1"      // estoque caiu abaixo do que esta no carrinho: recusa
         })
-        @DisplayName("Quantidade somada nao pode passar do estoque")
-        void stockBoundaries(int inCart, int requested, boolean accepted) {
+        @DisplayName("Quantidade somada e ajustada ao estoque e so recusa quando nao cabe mais nenhuma unidade")
+        void stockBoundaries(int inCart, int requested, int expected) {
             available(V7, "10.00", 5);
             simulateSave(inCart == 0 ? null : item(V7, inCart, "10.00"), inCart == 0 ? 0 : 1);
 
-            if (accepted) {
+            if (expected >= 0) {
                 assertThat(service.addItem(USER, new AddCartItemRequest(V7, requested)).quantity())
-                        .isEqualTo(inCart + requested);
+                        .isEqualTo(expected);
             } else {
                 assertThatThrownBy(() -> service.addItem(USER, new AddCartItemRequest(V7, requested)))
                         .isInstanceOf(VioletedRule.class)
@@ -201,14 +211,60 @@ class CartServiceTest {
         }
 
         @Test
-        @DisplayName("Quando os dois limites estouram, a mensagem e a do limite por item (checado primeiro)")
-        void perItemLimitIsCheckedBeforeStock() {
+        @DisplayName("Quando os dois limites estouram, a quantidade e ajustada ao menor deles (estoque 5 < max 10)")
+        void quantityIsAdjustedToTheSmallerLimit() {
             available(V7, "10.00", 5);
             simulateSave(null, 0);
 
-            assertThatThrownBy(() -> service.addItem(USER, new AddCartItemRequest(V7, 11)))
+            assertThat(service.addItem(USER, new AddCartItemRequest(V7, 11)).quantity()).isEqualTo(5);
+        }
+
+        /** Item ja no limite: a mensagem e a do limite que impede a adicao (o menor; empate = limite por item). */
+        @ParameterizedTest(name = "[{index}] estoque={0}, no carrinho={1} -> \"{2}\"")
+        @CsvSource(delimiter = '|', value = {
+                "5   | 5  | Insufficient stock: only 5 units available",   // estoque < max
+                "10  | 10 | Quantity per item cannot exceed 10",          // estoque = max (empate)
+                "11  | 10 | Quantity per item cannot exceed 10",          // estoque = max + 1
+                "100 | 10 | Quantity per item cannot exceed 10"           // estoque folgado
+        })
+        @DisplayName("Item ja no limite: a mensagem indica o limite que impede a adicao")
+        void rejectionMessageNamesTheBindingLimit(int stock, int inCart, String message) {
+            available(V7, "10.00", stock);
+            simulateSave(item(V7, inCart, "10.00"), 1);
+
+            assertThatThrownBy(() -> service.addItem(USER, new AddCartItemRequest(V7, 1)))
                     .isInstanceOf(VioletedRule.class)
-                    .hasMessage("Quantity per item cannot exceed 10");
+                    .hasMessage(message);
+        }
+
+        @Test
+        @DisplayName("Quantidade ajustada: grava o limite, mantem added_at e renova o snapshot")
+        void adjustedQuantityIsSavedWithRefreshedSnapshot() {
+            available(V7, "12.00", 1_000);
+            simulateSave(item(V7, 8, "10.00"), 1);
+
+            CartItemResponse response = service.addItem(USER, new AddCartItemRequest(V7, 5));
+
+            assertThat(response.quantity()).isEqualTo(10);
+            assertThat(response.unitPrice()).isEqualByComparingTo("12.00");
+            assertThat(response.addedAt()).isEqualTo(ADDED);
+            assertThat(response.updatedAt()).isEqualTo(NOW);
+            CartItem saved = savedItem(item(V7, 8, "10.00"), 1);
+            assertThat(saved.quantity()).isEqualTo(10);
+            assertThat(saved.unitPrice()).isEqualByComparingTo("12.00");
+            assertThat(saved.addedAt()).isEqualTo(ADDED);
+        }
+
+        /** A soma carrinho + pedido nao pode estourar int e virar quantidade negativa. */
+        @ParameterizedTest(name = "[{index}] no carrinho={0} + pedido=Integer.MAX_VALUE -> quantidade=10")
+        @CsvSource({"0", "1", "9"})
+        @DisplayName("Pedido de Integer.MAX_VALUE e ajustado ao limite sem estouro de inteiro")
+        void hugeQuantityDoesNotOverflow(int inCart) {
+            available(V7, "10.00", 1_000);
+            simulateSave(inCart == 0 ? null : item(V7, inCart, "10.00"), inCart == 0 ? 0 : 1);
+
+            assertThat(service.addItem(USER, new AddCartItemRequest(V7, Integer.MAX_VALUE)).quantity())
+                    .isEqualTo(10);
         }
 
         /** Valor-limite de itens distintos (3). O limite so vale para variantes que ainda nao estao no carrinho. */
