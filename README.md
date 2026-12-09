@@ -175,13 +175,13 @@ Os dados trafegam em JSON com campos em `snake_case`. A pasta [`postman/`](postm
 
 Roda os testes unitários e os de integração. **O Docker precisa estar ativo**, porque os testes de integração usam Testcontainers (PostgreSQL). O relatório de cobertura do JaCoCo sai em `target/site/jacoco/`.
 
-Teste de mutação do módulo `cart` (PIT):
+Teste de mutação dos módulos `cart` e `product` (PIT, operadores `STRONGER`):
 
 ```bash
 ./mvnw test-compile org.pitest:pitest-maven:mutationCoverage
 ```
 
-O relatório sai em `target/pit-reports/`.
+Usa só os testes unitários (não precisa de Docker): `*IntegrationTest`, `*JpaTest` e os pacotes de teste `product.integration` e `product.testsupport` ficam de fora. O build falha se o escore ficar abaixo de 93% (`mutationThreshold` no `pom.xml`). O relatório sai em `target/pit-reports/`, e o plano e os resultados estão em [`docs/testes-mutacao-produto.md`](docs/testes-mutacao-produto.md).
 
 Os testes em `src/test/java` seguem a divisão por módulo do código.
 

@@ -1,0 +1,12 @@
+# PIT - cart sozinho, configuracao original (f061c1c), antes desta frente
+MODULE cart gen= 120 killed= 118 timeout= 1 surv= 1 nocov= 0 score= 99.2% strength= 99.2% lines=176/176 (100.0%)
+TOTAL gen= 120 killed= 118 timeout= 1 surv= 1 nocov= 0 score= 99.2% strength= 99.2%
+cart.CartManagement gen= 1 killed= 1 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+cart.config.CartConfiguration gen= 6 killed= 6 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+cart.controller.CartController gen= 9 killed= 9 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+cart.dto.CartResponses gen= 3 killed= 3 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+cart.mapper.CartMapper gen= 21 killed= 20 timeout= 0 surv= 1 nocov= 0 score= 95.2% strength= 95.2%
+cart.model.CartItem gen= 2 killed= 2 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+cart.repository.CartRepository gen= 32 killed= 31 timeout= 1 surv= 0 nocov= 0 score=100.0% strength=100.0%
+cart.service.CartService gen= 46 killed= 46 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+SURV cart.mapper.CartMapper#subtotal:51 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false

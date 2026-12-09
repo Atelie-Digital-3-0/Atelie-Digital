@@ -1,0 +1,48 @@
+# PIT - cart + product, configuracao final com mutationThreshold 93 (com os testes novos)
+MODULE cart gen= 120 killed= 118 timeout= 1 surv= 1 nocov= 0 score= 99.2% strength= 99.2% lines=176/176 (100.0%)
+MODULE product gen= 561 killed= 541 timeout= 0 surv= 9 nocov= 11 score= 96.4% strength= 98.4% lines=860/887 (97.0%)
+TOTAL gen= 681 killed= 659 timeout= 1 surv= 10 nocov= 11 score= 96.9% strength= 98.5%
+cart.CartManagement gen= 1 killed= 1 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+cart.config.CartConfiguration gen= 6 killed= 6 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+cart.controller.CartController gen= 9 killed= 9 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+cart.dto.CartResponses gen= 3 killed= 3 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+cart.mapper.CartMapper gen= 21 killed= 20 timeout= 0 surv= 1 nocov= 0 score= 95.2% strength= 95.2%
+cart.model.CartItem gen= 2 killed= 2 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+cart.repository.CartRepository gen= 32 killed= 31 timeout= 1 surv= 0 nocov= 0 score=100.0% strength=100.0%
+cart.service.CartService gen= 46 killed= 46 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+product.ProductManagement gen= 14 killed= 14 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+product.audit.ProductAuditTrail gen= 11 killed= 11 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+product.controller.ProductController gen= 28 killed= 27 timeout= 0 surv= 1 nocov= 0 score= 96.4% strength= 96.4%
+product.favorite.controller.FavoriteController gen= 4 killed= 0 timeout= 0 surv= 0 nocov= 4 score= 0.0% strength= 0.0%
+product.favorite.service.FavoriteService gen= 10 killed= 10 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+product.integration.orders.ProductOrdersAdapter gen= 85 killed= 83 timeout= 0 surv= 2 nocov= 0 score= 97.6% strength= 97.6%
+product.mapper.ProductImageMapper gen= 3 killed= 3 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+product.mapper.ProductMapper gen= 4 killed= 4 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+product.mapper.ProductMapperImpl gen= 23 killed= 23 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+product.mapper.ProductVariationMapperImpl gen= 50 killed= 50 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+product.review.controller.ReviewController gen= 5 killed= 0 timeout= 0 surv= 0 nocov= 5 score= 0.0% strength= 0.0%
+product.review.dto.ReviewRequests gen= 6 killed= 6 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+product.review.port.NoOpPurchaseValidationAdapter gen= 1 killed= 1 timeout= 0 surv= 0 nocov= 0 score=100.0% strength=100.0%
+product.review.service.ReviewService gen= 59 killed= 58 timeout= 0 surv= 1 nocov= 0 score= 98.3% strength= 98.3%
+product.service.ProductService gen= 258 killed= 251 timeout= 0 surv= 5 nocov= 2 score= 97.3% strength= 98.0%
+SURV cart.mapper.CartMapper#subtotal:51 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+SURV product.controller.ProductController#uploadImage:261 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/controller/ProductController::uploadImage
+NO_C product.favorite.controller.FavoriteController#addFavorite:42 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/favorite/controller/FavoriteController::addFavorite
+NO_C product.favorite.controller.FavoriteController#removeFavorite:52 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/favorite/service/FavoriteService::removeFavorite
+NO_C product.favorite.controller.FavoriteController#removeFavorite:53 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/favorite/controller/FavoriteController::removeFavorite
+NO_C product.favorite.controller.FavoriteController#listFavorites:62 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/favorite/controller/FavoriteController::listFavorites
+SURV product.integration.orders.ProductOrdersAdapter#release:122 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+SURV product.integration.orders.ProductOrdersAdapter#reservationState:161 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+NO_C product.review.controller.ReviewController#createReview:47 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/review/controller/ReviewController::createReview
+NO_C product.review.controller.ReviewController#listReviews:55 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/review/controller/ReviewController::listReviews
+NO_C product.review.controller.ReviewController#updateReview:66 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/review/controller/ReviewController::updateReview
+NO_C product.review.controller.ReviewController#deleteReview:76 VoidMethodCallMutator :: removed call to br/com/ateliedigital/product/review/service/ReviewService::deleteReview
+NO_C product.review.controller.ReviewController#deleteReview:77 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/review/controller/ReviewController::deleteReview
+SURV product.review.service.ReviewService#listReviews:110 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#lambda$createProduct$3:195 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/service/ProductService::lambda$createProduct$3
+SURV product.service.ProductService#replaceImagesIfProvided:416 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+NO_C product.service.ProductService#lambda$deleteVariation$1:524 NullReturnValsMutator :: replaced return value with null for br/com/ateliedigital/product/service/ProductService::lambda$deleteVariation$1
+SURV product.service.ProductService#validateSku:757 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+SURV product.service.ProductService#normalizeImageDisplayOrders:886 RemoveConditionalMutator_EQUAL_IF :: removed conditional - replaced equality check with true
+SURV product.service.ProductService#indexEquals:897 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
+SURV product.service.ProductService#indexEquals:897 RemoveConditionalMutator_EQUAL_ELSE :: removed conditional - replaced equality check with false
