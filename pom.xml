@@ -319,8 +319,10 @@
 				<!--
 					Teste de mutacao (escore de mutacao). Nao roda no build padrao:
 					./mvnw test-compile org.pitest:pitest-maven:mutationCoverage
-					Relatorio em target/pit-reports/index.html. Por padrao avalia o modulo cart com os
-					testes unitarios (os de integracao, que precisam de Docker, ficam de fora).
+					Relatorio em target/pit-reports/index.html (e mutations.xml). Avalia os modulos cart e
+					product com os testes unitarios: os de integracao e os @DataJpaTest (*IntegrationTest,
+					*JpaTest, pacotes product.integration e product.testsupport de teste) precisam de Docker
+					e ficam de fora. Detalhes em docs/testes-mutacao-produto.md.
 				-->
 				<groupId>org.pitest</groupId>
 				<artifactId>pitest-maven</artifactId>
@@ -335,12 +337,17 @@
 				<configuration>
 					<targetClasses>
 						<param>br.com.ateliedigital.cart.*</param>
+						<param>br.com.ateliedigital.product.*</param>
 					</targetClasses>
 					<targetTests>
 						<param>br.com.ateliedigital.cart.*</param>
+						<param>br.com.ateliedigital.product.*</param>
 					</targetTests>
 					<excludedTestClasses>
 						<param>*IntegrationTest</param>
+						<param>*JpaTest</param>
+						<param>br.com.ateliedigital.product.integration.*</param>
+						<param>br.com.ateliedigital.product.testsupport.*</param>
 					</excludedTestClasses>
 					<mutators>
 						<mutator>STRONGER</mutator>
@@ -350,6 +357,10 @@
 						<param>XML</param>
 					</outputFormats>
 					<timestampedReports>false</timestampedReports>
+					<threads>4</threads>
+					<!-- Escore minimo (cart + product juntos). Medido: 96,9% (659+1 de 681); limite 3 p.p.
+					     abaixo, arredondado para baixo, para barrar regressao sem quebrar por oscilacao. -->
+					<mutationThreshold>93</mutationThreshold>
 				</configuration>
 			</plugin>
 		</plugins>

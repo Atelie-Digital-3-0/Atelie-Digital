@@ -49,8 +49,8 @@ jobs:
           path: target/site/jacoco/
           if-no-files-found: ignore
 
-      # Teste de mutacao do modulo cart (so testes unitarios; configuracao no pom.xml)
-      - name: Mutation testing (cart)
+      # Teste de mutacao dos modulos cart e product (so testes unitarios; configuracao e limite no pom.xml)
+      - name: Mutation testing (cart + product)
         if: always()
         run: ./mvnw -B test-compile org.pitest:pitest-maven:mutationCoverage
 

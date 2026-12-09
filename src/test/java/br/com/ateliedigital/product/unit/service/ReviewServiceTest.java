@@ -19,6 +19,7 @@ import br.com.ateliedigital.store.StoreManagement;
 import br.com.ateliedigital.storage.service.StorageService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
@@ -32,6 +33,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -295,5 +298,117 @@ class ReviewServiceTest {
         assertThatThrownBy(() -> reviewService.deleteReview(userId, productId))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessage("Review not found");
+    }
+
+    // ---- Casos acrescentados para matar mutantes sobreviventes (docs/testes-mutacao-produto.md) ----
+
+    private ProductVariationModel variationOf(ProductModel owner, String color, String size, String sku) {
+        var variation = new ProductVariationModel();
+        variation.setId(UUID.randomUUID());
+        variation.setProduct(owner);
+        variation.setColor(color);
+        variation.setSize(size);
+        variation.setSku(sku);
+        when(variations.findActiveById(variation.getId())).thenReturn(Optional.of(variation));
+        return variation;
+    }
+
+    private void purchasedActiveProduct() {
+        when(productRepository.findActiveById(productId)).thenReturn(Optional.of(activeProduct));
+        when(purchaseValidationPort.hasPurchasedAndReceivedProduct(userId, productId)).thenReturn(true);
+        when(reviewRepository.saveAndFlush(any(ReviewModel.class))).thenAnswer(invocation -> invocation.getArgument(0));
+    }
+
+    @Test
+    void shouldPersistSelectedVariationIdWithTheReview() {
+        purchasedActiveProduct();
+        var variation = variationOf(activeProduct, "Azul", null, "SKU-1");
+        var saved = ArgumentCaptor.forClass(ReviewModel.class);
+
+        reviewService.createReview(userId, productId,
+                new ReviewRequests.CreateReviewRequest(4, "Bom", variation.getId()));
+
+        verify(reviewRepository).saveAndFlush(saved.capture());
+        assertThat(saved.getValue().getVariationId()).isEqualTo(variation.getId());
+        assertThat(saved.getValue().getVariantName()).isEqualTo("Azul");
+    }
+
+    @Test
+    void shouldRejectVariationFromAnotherProductOrUnknownVariation() {
+        purchasedActiveProduct();
+        var otherProduct = new ProductModel();
+        otherProduct.setId(UUID.randomUUID());
+        var foreign = variationOf(otherProduct, "Azul", "M", "SKU-F");
+
+        assertThatThrownBy(() -> reviewService.createReview(userId, productId,
+                new ReviewRequests.CreateReviewRequest(5, "x", foreign.getId())))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Product variation not found");
+        assertThatThrownBy(() -> reviewService.createReview(userId, productId,
+                new ReviewRequests.CreateReviewRequest(5, "x", UUID.randomUUID())))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Product variation not found");
+        verify(reviewRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void shouldBuildVariantNameIgnoringBlankAttributesAndFallingBackToSku() {
+        purchasedActiveProduct();
+        record Case(String color, String size, String sku, String expected) {
+        }
+        List<Case> cases = List.of(
+                new Case("  ", "G", "SKU-1", "G"),
+                new Case("Azul", "", "SKU-1", "Azul"),
+                new Case(null, null, "SKU-1", "SKU-1"),
+                new Case(" ", null, null, "Padrão"),
+                new Case(null, null, "   ", "Padrão"));
+
+        for (Case scenario : cases) {
+            var variation = variationOf(activeProduct, scenario.color(), scenario.size(), scenario.sku());
+            var response = reviewService.createReview(userId, productId,
+                    new ReviewRequests.CreateReviewRequest(5, "ok", variation.getId()));
+            assertThat(response.variantName()).as(scenario.toString()).isEqualTo(scenario.expected());
+        }
+    }
+
+    @Test
+    void shouldNotResolveProfileImageWhenAuthorHasNoneOrIsUnknown() {
+        when(productRepository.findActiveById(productId)).thenReturn(Optional.of(activeProduct));
+        UUID unknownUser = UUID.randomUUID();
+        ReviewModel withAuthor = new ReviewModel(userId, activeProduct, 4, "a");
+        ReviewModel withoutAuthor = new ReviewModel(unknownUser, activeProduct, 2, "b");
+        when(reviewRepository.findAllByProductId(productId)).thenReturn(List.of(withAuthor, withoutAuthor));
+        Account author = new Account();
+        author.setId(userId);
+        author.setFirstName("Ana");
+        author.setLastName("");
+        when(accounts.findAllById(List.of(userId, unknownUser))).thenReturn(List.of(author));
+
+        var response = reviewService.listReviews(productId);
+
+        assertThat(response.total()).isEqualTo(2);
+        assertThat(response.averageRating()).isEqualTo(3.0);
+        assertThat(response.reviews()).extracting(ReviewResponses.ReviewResponse::userName)
+                .containsExactly("Ana", null);
+        assertThat(response.reviews()).extracting(ReviewResponses.ReviewResponse::userProfileImageUrl)
+                .containsExactly(null, null);
+        verifyNoInteractions(storageService);
+    }
+
+    @Test
+    void shouldReturnNotFoundForMissingProductOrMissingReviewOnUpdate() {
+        when(productRepository.findActiveById(productId)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> reviewService.createReview(userId, productId,
+                new ReviewRequests.CreateReviewRequest(5, "x")))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Product not found");
+
+        when(reviewRepository.findByUserIdAndProductId(userId, productId)).thenReturn(Optional.empty());
+        var update = new ReviewRequests.UpdateReviewRequest();
+        update.setComment("novo");
+        assertThatThrownBy(() -> reviewService.updateReview(userId, productId, update))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Review not found");
+        verify(summaries, never()).deleteById(any());
     }
 }
