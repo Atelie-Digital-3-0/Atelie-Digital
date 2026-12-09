@@ -228,6 +228,24 @@ public class StoreAddressServiceTest {
     }
 
     @Test
+    void shouldPreserveSubmittedStreetAndNeighborhoodWhenZipCodeIsCityWide() {
+        when(viaCepClient.find("59965000"))
+                .thenReturn(new ViaCepStoreResponse("59965-000", "", "", "", "Alexandria", "RN", false));
+        AddressModel address = new AddressModel();
+        address.setZipCode("59965-000");
+        address.setStreet("Rua Informada");
+        address.setNumber("100");
+        address.setNeighborhood("Centro");
+        address.setCity("Alexandria");
+        address.setState("RN");
+
+        addressService.applyZipCodeLookup(address);
+
+        assertEquals("Rua Informada", address.getStreet());
+        assertEquals("Centro", address.getNeighborhood());
+    }
+
+    @Test
     void shouldRejectIncompleteAddressWhenViaCepIsUnavailable() {
         when(viaCepClient.find("59900000"))
                 .thenThrow(new ZipCodeLookupException("Connection refused"));
