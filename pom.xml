@@ -358,6 +358,9 @@
 					</outputFormats>
 					<timestampedReports>false</timestampedReports>
 					<threads>4</threads>
+					<!-- Escore minimo (cart + product juntos). Medido: 96,9% (659+1 de 681); limite 3 p.p.
+					     abaixo, arredondado para baixo, para barrar regressao sem quebrar por oscilacao. -->
+					<mutationThreshold>93</mutationThreshold>
 				</configuration>
 			</plugin>
 		</plugins>
