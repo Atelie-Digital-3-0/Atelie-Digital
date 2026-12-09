@@ -1,0 +1,62 @@
+name: atelie
+
+# Isolated API and ephemeral PostgreSQL for browser checkout tests. This file is
+# an overlay for compose-geral.yml; it never points at the persistent dev DB.
+services:
+  postgres-checkout-e2e:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: atelie_e2e
+      POSTGRES_USER: e2e
+      POSTGRES_PASSWORD: e2e-local-only
+    ports:
+      - "127.0.0.1:5544:5432"
+    tmpfs:
+      - /var/lib/postgresql/data:size=1g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U e2e -d atelie_e2e"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  atelie-core-checkout-e2e:
+    build:
+      context: ./Atelie-Digital
+    env_file:
+      - ./Atelie-Digital/.env
+    environment:
+      SPRING_PROFILES_ACTIVE: e2e
+      SPRING_DOCKER_COMPOSE_ENABLED: "false"
+      DATABASE_URL: jdbc:postgresql://postgres-checkout-e2e:5432/atelie_e2e
+      DATABASE_USERNAME: e2e
+      DATABASE_PASSWORD: e2e-local-only
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_DYNAMIC: "false"
+      KEYCLOAK_BASE_URL: http://keycloak:8080
+      KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/atelie
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/atelie/protocol/openid-connect/certs
+      MINIO_ENDPOINT_URL: http://minio:9000
+      AUDIT_PUBLISH_ENABLED: "false"
+      ABACATEPAY_TOKEN: e2e-no-provider-calls
+      MELHORENVIO_TOKEN: e2e-no-provider-calls
+      SPRING_QUARTZ_AUTO_STARTUP: "false"
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres-checkout-e2e:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8081 && printf 'GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
