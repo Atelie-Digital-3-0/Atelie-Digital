@@ -26,6 +26,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClient;
@@ -58,6 +59,7 @@ public class OrdersCheckoutConfiguration {
         return new ShipmentViewServiceImpl(orders, shipments);
     }
     @Bean
+    @Profile("!e2e")
     PaymentGateway ordersPaymentGateway(@Value("${atelie.integrations.abacatepay.base-url}") String baseUrl,
                                         @Value("${atelie.integrations.abacatepay.token}") String token,
                                         @Value("${atelie.integrations.abacatepay.development:false}") boolean development,
@@ -97,6 +99,7 @@ public class OrdersCheckoutConfiguration {
     }
 
     @Bean
+    @Profile("!e2e")
     ShippingGateway ordersShippingGateway(@Value("${atelie.orders.melhorenvio.base-url}") String baseUrl,
                                           @Value("${atelie.orders.melhorenvio.quote-base-url:}") String quoteBaseUrl,
                                           @Value("${atelie.orders.melhorenvio.token}") String token,

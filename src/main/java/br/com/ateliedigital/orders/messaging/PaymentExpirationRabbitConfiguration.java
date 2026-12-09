@@ -11,12 +11,14 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
 import org.springframework.beans.factory.annotation.Qualifier;
 import tools.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import br.com.ateliedigital.orders.services.PaymentSettlementService;
 
 @Configuration
+@Profile("!e2e")
 @ConditionalOnProperty(prefix = "atelie.orders", name = "enabled", havingValue = "true")
 public class PaymentExpirationRabbitConfiguration {
     @Bean DirectExchange ordersPaymentDelayExchange() {
