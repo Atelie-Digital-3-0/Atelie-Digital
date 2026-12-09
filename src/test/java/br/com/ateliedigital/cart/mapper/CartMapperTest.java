@@ -103,6 +103,19 @@ class CartMapperTest {
             assertThat(response.unitPrice()).isEqualByComparingTo("10.00");
         }
 
+        @Test
+        @DisplayName("Produto sem preco (e item gravado sem preco): subtotal 0,00 em vez de erro")
+        void missingProductPriceYieldsZeroSubtotal() {
+            ProductVariationDetails withoutPrice = new ProductVariationDetails(VARIANT_ID, PRODUCT_ID, STORE_ID, null, 5,
+                    "SKU-7", "azul", "M");
+
+            CartItemResponse response = mapper.toResponse(item(2, null), withoutPrice);
+
+            assertThat(response.unitPrice()).isNull();
+            assertThat(response.subtotal()).isEqualTo(new BigDecimal("0.00"));
+            assertThat(response.status()).isEqualTo(CartItemStatus.PRICE_CHANGED);
+        }
+
         @ParameterizedTest(name = "[{index}] {0} x {1} = {2}")
         @CsvSource({
                 "0.333, 3, 1.00",    // 0,999 -> 1,00
