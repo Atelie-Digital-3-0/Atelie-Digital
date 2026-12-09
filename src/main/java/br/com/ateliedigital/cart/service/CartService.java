@@ -85,7 +85,11 @@ public class CartService {
         return mapper.toCart(responses, removed);
     }
 
-    /** Adiciona a variante ao carrinho ou soma a quantidade, se ela ja estiver nele. */
+    /**
+     * Adiciona a variante ao carrinho ou soma a quantidade, se ela ja estiver nele. Se a soma passar do limite
+     * por item ou do estoque, a quantidade e ajustada ao maximo permitido; so recusa ({@link VioletedRule}) quando
+     * nao cabe nenhuma unidade a mais.
+     */
     public CartItemResponse addItem(UUID userId, AddCartItemRequest request) {
         String productVariantId = request.productVariantId();
         ProductVariationDetails product = findVariation(productVariantId)
@@ -97,8 +101,12 @@ public class CartService {
                 throw new VioletedRule("Cart cannot have more than %d different items"
                         .formatted(properties.maxDistinctItems()));
             }
-            int quantity = (current == null ? 0 : current.quantity()) + request.quantity();
-            checkQuantity(quantity, product);
+            int currentQuantity = current == null ? 0 : current.quantity();
+            int limit = Math.min(properties.maxQuantityPerItem(), product.stock());
+            if (currentQuantity >= limit) {
+                throw limitViolation(product);
+            }
+            int quantity = Math.min(currentQuantity + request.quantity(), limit);
             return current == null ? CartItem.create(productVariantId, product, quantity, now) : current.refresh(product, quantity, now);
         });
         return mapper.toResponse(saved, product);
@@ -163,6 +171,14 @@ public class CartService {
         if (quantity > product.stock()) {
             throw new VioletedRule("Insufficient stock: only %d units available".formatted(product.stock()));
         }
+    }
+
+    /** Erro do limite que impede a adicao: o estoque, quando e ele o menor, senao o limite por item. */
+    private VioletedRule limitViolation(ProductVariationDetails product) {
+        if (product.stock() < properties.maxQuantityPerItem()) {
+            return new VioletedRule("Insufficient stock: only %d units available".formatted(product.stock()));
+        }
+        return new VioletedRule("Quantity per item cannot exceed %d".formatted(properties.maxQuantityPerItem()));
     }
 
     private static ResourceNotFoundException notInCart() {
