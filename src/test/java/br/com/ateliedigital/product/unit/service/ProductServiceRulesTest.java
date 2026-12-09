@@ -884,6 +884,17 @@ class ProductServiceRulesTest {
         }
 
         @Test
+        @DisplayName("uploadImage de quem nao e dono: recusa antes de consultar variacoes ou enviar arquivo")
+        void legacyUploadChecksOwnershipFirst() {
+            doThrow(new AccessDeniedException("not owner"))
+                    .when(storeManagement).validateStoreOwnership(STORE, ARTISAN);
+
+            assertThatThrownBy(() -> service.uploadImage(ARTISAN, PRODUCT, file("capa.png")))
+                    .isInstanceOf(AccessDeniedException.class);
+            verifyNoInteractions(variationRepository, storageService);
+        }
+
+        @Test
         @DisplayName("uploadImage sem variacao principal: recusa")
         void legacyUploadWithoutPrimary() {
             primary.setPrimary(false);
@@ -973,6 +984,19 @@ class ProductServiceRulesTest {
             assertThatThrownBy(() -> service.deleteImage(ARTISAN, PRODUCT, List.of(uuid(0xDEAD))))
                     .isInstanceOf(ResourceNotFoundException.class);
             assertThat(foreignImage.isDeleted()).isFalse();
+        }
+
+        @Test
+        @DisplayName("exclusao em lote de quem nao e dono: recusa antes de consultar as imagens")
+        void bulkChecksOwnershipFirst() {
+            ProductImageModel a = image(v1, "ka", 0);
+            doThrow(new AccessDeniedException("not owner"))
+                    .when(storeManagement).validateStoreOwnership(STORE, ARTISAN);
+
+            assertThatThrownBy(() -> service.deleteImage(ARTISAN, PRODUCT, List.of(a.getId())))
+                    .isInstanceOf(AccessDeniedException.class);
+            verifyNoInteractions(imageRepository, outbox);
+            assertThat(a.isDeleted()).isFalse();
         }
 
         @Test

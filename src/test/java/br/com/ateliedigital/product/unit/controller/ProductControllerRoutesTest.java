@@ -37,6 +37,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -108,10 +109,13 @@ class ProductControllerRoutesTest {
         legacyMockMvc.perform(get("/api/products/{id}", PRODUCT).principal(authentication))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(PRODUCT.toString()));
+        legacyMockMvc.perform(get("/api/products/{id}", PRODUCT)).andExpect(status().isOk());
 
-        verify(productService, org.mockito.Mockito.times(3)).getProductById(PRODUCT);
+        verify(productService, org.mockito.Mockito.times(4)).getProductById(PRODUCT);
         verify(productService, never()).getProductById(eq(PRODUCT), any());
+        // requisicao anonima nem chega ao modulo accounts
         verify(accountManagement).findAccountId(authentication);
+        verifyNoMoreInteractions(accountManagement);
     }
 
     @Test
