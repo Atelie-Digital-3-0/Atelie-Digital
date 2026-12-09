@@ -1,5 +1,7 @@
 # Plano de teste do Ateliê Digital (atelie-core)
 
+> Relatório consolidado da 2ª entrega, com os números oficiais: [`RELATORIO_TESTES_ENTREGA_2.md`](RELATORIO_TESTES_ENTREGA_2.md). Lista completa de casos: [`casos-de-teste.csv`](casos-de-teste.csv).
+
 Este documento consolida o **Plano de Teste** do back-end `atelie-core` (Spring Boot 4, Spring Modulith). Ele reúne ferramentas, níveis e tipos de teste, técnicas e critérios de cada nível, seleção dos dados, o critério de cobertura mínima e onde ele é aplicado, como rodar os testes e os resultados da última execução.
 
 Os detalhes de cada frente estão em documentos próprios:
@@ -177,20 +179,20 @@ Use sempre `clean`: um arquivo obsoleto em `target/classes` já derrubou o Flywa
 
 ## 9. Resultados finais
 
-Números da última execução desta frente (`./mvnw -B clean verify`, 08/12/2026 23:22 (BRT), 1 min 48 s, commit `e0c77de`, branch `test/cobertura-minima`). Os campos marcados *(a consolidar)* serão preenchidos após a junção das frentes na branch `test/entrega-2-qualidade`.
+Números da última execução desta frente (`./mvnw -B clean verify`, 08/12/2026 23:22 (BRT), 1 min 48 s, commit `e0c77de`, branch `test/cobertura-minima`). A coluna **Entrega consolidada** traz os números oficiais da execução final na branch `test/entrega-2-qualidade` (commit `8e16da0`, 09/12/2026 00:58 BRT; `clean verify` em 1 min 45 s e PIT em 1 min 40 s), que junta as frentes A, B e C. Consolidado em [`RELATORIO_TESTES_ENTREGA_2.md`](RELATORIO_TESTES_ENTREGA_2.md).
 
 | Indicador | Linha de base (`test/infra-redis-testcontainers`, f061c1c) | Esta frente (`test/cobertura-minima`) | Entrega consolidada |
 |---|---|---|---|
-| Casos de teste executados | 717 | 1055 (+338) | *(a consolidar)* |
-| Falhas / erros / ignorados | 0 / 0 / 0 | 0 / 0 / 0 | *(a consolidar)* |
-| Taxa de sucesso | 100% | 100% | *(a consolidar)* |
-| Cobertura de instruções (total) | 83,6% | 90,5% | *(a consolidar)* |
-| Cobertura de ramos (total) | 60,8% | 67,0% | *(a consolidar)* |
-| Pacotes abaixo de 50% de instruções | 5 (`(raiz)`, `accounts.integration.keycloak`, `accounts.integration.viacep`, `orders.controllers`, `product.review.port`) | 0 | *(a consolidar)* |
-| `jacoco:check` (0,85 / 0,65 / 0,50) | não existia | passa | *(a consolidar)* |
-| Escore de mutação `cart` | 97% (execução anterior) | não medido nesta frente | 99,2% na frente B *(a consolidar)* |
-| Escore de mutação `product` | 36,2% (frente B) | não medido nesta frente | 96,4% na frente B *(a consolidar)* |
-| Regressão (frente A) | — | — | 6 de 717 casos falharam (0,84%); após a atualização, 730 casos e 0 falhas *(a consolidar)* |
+| Casos de teste executados | 717 | 1055 (+338) | **1182** (+465) |
+| Falhas / erros / ignorados | 0 / 0 / 0 | 0 / 0 / 0 | **0 / 0 / 0** |
+| Taxa de sucesso | 100% | 100% | **100%** |
+| Cobertura de instruções (total) | 83,6% | 90,5% | **93,0%** |
+| Cobertura de ramos (total) | 60,8% | 67,0% | **72,5%** |
+| Pacotes abaixo de 50% de instruções | 5 (`(raiz)`, `accounts.integration.keycloak`, `accounts.integration.viacep`, `orders.controllers`, `product.review.port`) | 0 | **0** (menor: `orders.config`, 76,8%) |
+| `jacoco:check` (0,85 / 0,65 / 0,50) | não existia | passa | **passa** ("All coverage checks have been met.") |
+| Escore de mutação `cart` | 99,2% (120 mutantes, frente B) | não medido nesta frente | **99,2%** (131 mutantes: 130 mortos, 1 sobrevivente equivalente, 0 sem cobertura) |
+| Escore de mutação `product` | 36,2% (frente B) | não medido nesta frente | **98,0%** (561 mutantes: 550 mortos, 9 sobreviventes, 2 sem cobertura) |
+| Regressão (frente A) | — | — | **6 de 717 casos falharam (0,84%)**; após a atualização, 730 casos e 0 falhas |
 
 A linha de base é a da branch `test/infra-redis-testcontainers`, que corrige a `develop` (nela, 141 testes de integração davam erro por falta de Redis). Os números citados em versões anteriores do plano (702 testes, 85%/62%) são de uma execução mais antiga.
 
@@ -198,7 +200,7 @@ Os 338 casos novos desta frente: 7 classes de API (167 casos), 12 classes unitá
 
 ### 9.1 Cobertura por módulo
 
-| Módulo | Instruções antes | Instruções depois | Ramos antes | Ramos depois |
+| Módulo | Instruções antes | Instruções depois (frente C) | Ramos antes | Ramos depois (frente C) |
 |---|---|---|---|---|
 | `(raiz)` | 37,5% | excluído | — | excluído |
 | `accounts` | 81,3% | 91,8% | 58,4% | 69,0% |
@@ -216,6 +218,8 @@ Os 338 casos novos desta frente: 7 classes de API (167 casos), 12 classes unitá
 | `store` | 81,9% | 89,4% | 65,3% | 71,8% |
 
 O módulo `(raiz)` contém só `AtelieDigitalApplication`, excluída do relatório e do check (seção 5).
+
+Na entrega consolidada (frentes A + B + C), os módulos que mudaram em relação à coluna "depois" acima são `product` (99,4% de instruções / 99,1% de ramos, pelos testes da frente B) e `cart` (100% / 100%); o total fica em 93,0% / 72,5%. Tabela completa em [`evidencias/final/cobertura-por-modulo.md`](evidencias/final/cobertura-por-modulo.md).
 
 ### 9.2 Pacotes da seção C.2 e pacotes que estavam abaixo de 50%
 

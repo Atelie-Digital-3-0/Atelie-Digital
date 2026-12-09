@@ -162,6 +162,8 @@ Execução local em 08/12/2026, JDK 25, branch `test/mutacao-produto`. Os resumo
 
 Escore = mortos ÷ gerados. *Test strength* = mortos ÷ (gerados − sem cobertura). O `cart` não mudou: o único sobrevivente dele (`CartMapper.subtotal`, linha 51) já existia na linha de base.
 
+> **Resultado consolidado (branch `test/entrega-2-qualidade`, commit `8e16da0`, 09/12/2026).** Depois da junção com as frentes A e C, o PIT dá **`product` 98,0%** (561 gerados, 550 mortos, 9 sobreviventes equivalentes, 2 sem cobertura inalcançáveis) e **`cart` 99,2%** (131 gerados, 130 mortos, 1 sobrevivente equivalente). Os 9 mutantes sem cobertura de `FavoriteController` e `ReviewController` foram mortos pelos testes de API da frente C. O sobrevivente `CartMapper.subtotal:51` não era equivalente (ramo `unitPrice == null`) e foi morto pelo teste `CartMapperTest.missingProductPriceYieldsZeroSubtotal`. Os 11 mutantes novos do `cart` vêm da alteração da frente A; um deles é equivalente. Evidência: [`evidencias/final/pit-final.txt`](evidencias/final/pit-final.txt). Relatório consolidado: [`RELATORIO_TESTES_ENTREGA_2.md`](RELATORIO_TESTES_ENTREGA_2.md).
+
 ### 5.2 Antes e depois por classe do `product`
 
 | Classe | Gerados | Antes: mortos / sobrev. / sem cob. | Antes | Depois: mortos / sobrev. / sem cob. | Depois |

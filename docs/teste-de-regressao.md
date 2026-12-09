@@ -129,7 +129,7 @@ O defeito **não foi introduzido pela alteração**: o código original fazia a 
 
 ### 4.4 Teste de mutação do carrinho
 
-Rodamos o PIT do carrinho (`./mvnw -B -q test-compile org.pitest:pitest-maven:mutationCoverage`) na versão final: **131 mutantes, 128 mortos e 1 por timeout, 2 sobreviventes: escore de 98,5%**. Um dos sobreviventes está na linha nova (`>=` trocado por `>` em `request.quantity() >= limit - currentQuantity`). Ele é **equivalente**: quando o pedido é exatamente o que falta, os dois ramos dão o mesmo valor (`limite` e `carrinho + pedido`). O outro sobrevivente (`CartMapper.subtotal`) não tem relação com esta alteração.
+Rodamos o PIT do carrinho (`./mvnw -B -q test-compile org.pitest:pitest-maven:mutationCoverage`) na versão final: **131 mutantes, 128 mortos e 1 por timeout, 2 sobreviventes: escore de 98,5%**. Um dos sobreviventes está na linha nova (`>=` trocado por `>` em `request.quantity() >= limit - currentQuantity`). Ele é **equivalente**: quando o pedido é exatamente o que falta, os dois ramos dão o mesmo valor (`limite` e `carrinho + pedido`). O outro sobrevivente (`CartMapper.subtotal`) não tem relação com esta alteração. Na entrega consolidada ele foi morto por um teste novo (`CartMapperTest.missingProductPriceYieldsZeroSubtotal`), e o `cart` fechou com 99,2% ([`RELATORIO_TESTES_ENTREGA_2.md`](RELATORIO_TESTES_ENTREGA_2.md)).
 
 ## 5. Resultado final
 
