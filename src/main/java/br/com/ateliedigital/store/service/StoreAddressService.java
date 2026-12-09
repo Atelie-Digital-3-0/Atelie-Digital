@@ -70,16 +70,17 @@ public class StoreAddressService {
                 return;
             }
 
-            if (response.logradouro() != null) {
+            // CEPs gerais (um só para a cidade) vêm com rua e bairro vazios: mantém o que foi digitado.
+            if (!isBlank(response.logradouro())) {
                 address.setStreet(response.logradouro());
             }
-            if (response.bairro() != null) {
+            if (!isBlank(response.bairro())) {
                 address.setNeighborhood(response.bairro());
             }
-            if (response.localidade() != null) {
+            if (!isBlank(response.localidade())) {
                 address.setCity(response.localidade());
             }
-            if (response.uf() != null) {
+            if (!isBlank(response.uf())) {
                 address.setState(response.uf());
             }
             if ((address.getComplement() == null || address.getComplement().isBlank())

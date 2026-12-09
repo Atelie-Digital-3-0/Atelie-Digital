@@ -34,10 +34,11 @@ usa a URL interna para trocar o código por tokens. Ambos usam o realm `atelie`.
 Quando houver HTTPS no proxy, publique o Keycloak na porta padrão 443, no
 mesmo domínio do aplicativo. Defina as seguintes URLs públicas, sem `:8180`:
 
+No `compose.prod.yaml`, basta definir `DOMAIN=ateliedigital.dev.br`: as URLs do
+Keycloak e do backend saem dele. Os demais componentes são configurados à parte.
+
 | Componente | Variável | Exemplo |
 | --- | --- | --- |
-| Keycloak | `KEYCLOAK_HOSTNAME` | `https://ateliedigital.dev.br` |
-| Backend | `KEYCLOAK_ISSUER_URI` | `https://ateliedigital.dev.br/realms/atelie` |
 | Front, no build | `VITE_KEYCLOAK_URL` | `https://ateliedigital.dev.br` |
 | Audit | `KEYCLOAK_PUBLIC_URL` | `https://ateliedigital.dev.br` |
 | Audit | `AUDIT_PUBLIC_URL` | `https://ateliedigital.dev.br` |
