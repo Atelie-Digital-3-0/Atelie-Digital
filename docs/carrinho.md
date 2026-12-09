@@ -58,7 +58,7 @@ Como é uma chamada em processo, não existe o estado "catálogo indisponível":
 
 As outras validações:
 
-- Quantidade (soma do carrinho + pedido) ≤ estoque e ≤ `max-quantity-per-item`.
+- Quantidade (soma do carrinho + pedido) ≤ estoque e ≤ `max-quantity-per-item`. No `POST`, se a soma passar do menor desses limites, a quantidade é **ajustada a ele**; só dá `409` quando o item já está no limite. No `PATCH`, quantidade acima do limite continua dando `409`.
 - Itens distintos ≤ `max-distinct-items`.
 - `product_variant_id` aceita apenas `[A-Za-z0-9-]{1,64}`, no body e na URL. Isso impede injetar separadores de chave.
 
@@ -88,14 +88,14 @@ Um carrinho vazio responde `200` com totais zerados, sem consultar o módulo `pr
 
 ### `POST /api/carts/items`: adicionar item
 Body: `{"product_variant_id": "101", "quantity": 2}`. A quantidade deve ser maior que 0.
-Se a variante já estiver no carrinho, a **quantidade é somada** e o snapshot (preço) é renovado. O `added_at` original é mantido.
+Se a variante já estiver no carrinho, a **quantidade é somada** e o snapshot (preço) é renovado. O `added_at` original é mantido. Se a soma passar do estoque ou de `max-quantity-per-item`, a quantidade gravada é o menor desses limites, e a resposta traz a quantidade final.
 
 | Status | Quando |
 |---|---|
 | 201 | Item criado ou somado (devolve o item) |
 | 400 | Body inválido (quantidade ≤ 0, id ausente ou inválido) |
 | 404 | `Product not found` (variante inexistente, indisponível ou id que não é UUID) |
-| 409 | Estoque insuficiente, limite por item ou limite de itens distintos |
+| 409 | Item já no limite (estoque ou limite por item) ou limite de itens distintos |
 
 ### `PATCH /api/carts/items/{productVariantId}`: definir quantidade
 Body: `{"quantity": 3}`. Define a **quantidade final** do item, sem somar. `0` remove o item.

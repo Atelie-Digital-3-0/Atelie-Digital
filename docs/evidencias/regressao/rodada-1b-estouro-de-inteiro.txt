@@ -1,0 +1,18 @@
+# Rodada 1b - teste novo de estouro de inteiro contra a implementacao de 8fd0b61 (antes do fix d0d6f81), 2026-12-08
+
+Comando: ./mvnw -B -q clean test -Dtest=CartServiceTest -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true
+Estado: src/test com os testes novos; src/main de 8fd0b61 (CartService sem a protecao contra estouro).
+
+## Trecho do log do Maven
+[ERROR] Tests run: 35, Failures: 2, Errors: 0, Skipped: 0, Time elapsed: 1.124 s <<< FAILURE! -- in addItem: adicionar item
+[ERROR] br.com.ateliedigital.cart.service.CartServiceTest.hugeQuantityDoesNotOverflow(int)[2] -- Time elapsed: 0.022 s <<< FAILURE!
+expected: 10
+ but was: -2147483648
+[ERROR] br.com.ateliedigital.cart.service.CartServiceTest.hugeQuantityDoesNotOverflow(int)[3] -- Time elapsed: 0.007 s <<< FAILURE!
+expected: 10
+ but was: -2147483640
+expected: 10
+ but was: -2147483648
+expected: 10
+ but was: -2147483640
+[ERROR] Tests run: 53, Failures: 2, Errors: 0, Skipped: 0
