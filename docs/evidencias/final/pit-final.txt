@@ -1,0 +1,26 @@
+# PIT final - branch test/entrega-2-qualidade, commit 8e16da0, 2026-12-09 00:58:35 -0300
+comando: ./mvnw -B test-compile org.pitest:pitest-maven:mutationCoverage
+
+>> Line Coverage (for mutated classes only): 1067/1069 (99%)
+>> Generated 692 mutations Killed 680 (98%)
+>> Mutations with no coverage 2. Test strength 99%
+[INFO] BUILD SUCCESS
+[INFO] Total time:  01:40 min
+
+## Por modulo (calculado de mutations.xml)
+product {'KILLED': 550, 'SURVIVED': 9, 'NO_COVERAGE': 2} total 561 score 98.0 strength 98.4
+cart {'KILLED': 129, 'SURVIVED': 1, 'TIMED_OUT': 1} total 131 score 99.2 strength 99.2
+
+## Sobreviventes e sem cobertura
+SURVIVED product.service.ProductService indexEquals linha 897 RemoveConditionalMutator_EQUAL_ELSE | removed conditional - replaced equality check with false
+SURVIVED product.service.ProductService indexEquals linha 897 RemoveConditionalMutator_EQUAL_ELSE | removed conditional - replaced equality check with false
+NO_COVERAGE product.service.ProductService lambda$createProduct$3 linha 195 NullReturnValsMutator | replaced return value with null for br/com/ateliedigital/product/service/ProductService::lambda$createProduct$3
+NO_COVERAGE product.service.ProductService lambda$deleteVariation$1 linha 524 NullReturnValsMutator | replaced return value with null for br/com/ateliedigital/product/service/ProductService::lambda$deleteVariation$1
+SURVIVED product.service.ProductService normalizeImageDisplayOrders linha 886 RemoveConditionalMutator_EQUAL_IF | removed conditional - replaced equality check with true
+SURVIVED product.service.ProductService replaceImagesIfProvided linha 416 RemoveConditionalMutator_EQUAL_ELSE | removed conditional - replaced equality check with false
+SURVIVED product.service.ProductService validateSku linha 757 RemoveConditionalMutator_EQUAL_IF | removed conditional - replaced equality check with true
+SURVIVED product.integration.orders.ProductOrdersAdapter release linha 122 RemoveConditionalMutator_EQUAL_ELSE | removed conditional - replaced equality check with false
+SURVIVED product.integration.orders.ProductOrdersAdapter reservationState linha 161 RemoveConditionalMutator_EQUAL_IF | removed conditional - replaced equality check with true
+SURVIVED product.review.service.ReviewService listReviews linha 110 RemoveConditionalMutator_EQUAL_ELSE | removed conditional - replaced equality check with false
+SURVIVED cart.service.CartService lambda$addItem$1 linha 110 ConditionalsBoundaryMutator | changed conditional boundary
+SURVIVED product.controller.ProductController uploadImage linha 261 NullReturnValsMutator | replaced return value with null for br/com/ateliedigital/product/controller/ProductController::uploadImage
