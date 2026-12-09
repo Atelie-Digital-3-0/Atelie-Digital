@@ -106,7 +106,8 @@ public class CartService {
             if (currentQuantity >= limit) {
                 throw limitViolation(product);
             }
-            int quantity = Math.min(currentQuantity + request.quantity(), limit);
+            // Compara pelo que ainda cabe (limit - currentQuantity) para nao estourar int ao somar.
+            int quantity = request.quantity() >= limit - currentQuantity ? limit : currentQuantity + request.quantity();
             return current == null ? CartItem.create(productVariantId, product, quantity, now) : current.refresh(product, quantity, now);
         });
         return mapper.toResponse(saved, product);
