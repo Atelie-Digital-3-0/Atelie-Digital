@@ -1,7 +1,17 @@
 name: Deploy Atelie Digital
+run-name: Deploy Atelie Digital (${{ inputs.orchestration_id || github.sha }})
 
 on:
   workflow_dispatch:
+    inputs:
+      revision:
+        description: Main commit SHA to deploy (set by the infra orchestrator)
+        type: string
+        required: false
+      orchestration_id:
+        description: Correlation ID (set by the infra orchestrator)
+        type: string
+        required: false
   workflow_run:
     workflows: ["CI"]
     types: [completed]
@@ -11,7 +21,7 @@ permissions:
   contents: read
 
 env:
-  REVISION: ${{ github.event.workflow_run.head_sha || github.sha }}
+  REVISION: ${{ inputs.revision || github.event.workflow_run.head_sha || github.sha }}
 
 jobs:
   resolve:
