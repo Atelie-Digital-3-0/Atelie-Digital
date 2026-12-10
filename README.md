@@ -220,15 +220,7 @@ Os detalhes estão em [`docs/observability-integration.md`](docs/observability-i
 
 ## 📦 Deploy
 
-A produção usa `compose.prod.yaml`, com o Keycloak em modo `start`, o realm de produção (`realm-atelie-prod.json`, SMTP real) e um PostgreSQL dedicado para o Keycloak. As variáveis obrigatórias fazem o compose abortar se estiverem vazias.
-
-```bash
-docker compose -f compose.prod.yaml --env-file .env up -d
-# com observabilidade:
-docker compose -f compose.prod.yaml -f compose.prod.observability.yaml --env-file .env up -d
-```
-
-O Nginx (`infra/nginx`) faz o proxy da API, do Keycloak e do front-end.
+O job `build` do CI publica Core e Nginx no GHCR em pushes na main. O workflow `Deploy Atelie Digital` usa os digests registrados pelo CI do mesmo commit. O runner `atelie-production` aplica `prod.compose.yml` na EC2. Configure `CORE_PRODUCTION_ENV` no environment `production`. O Front e a infraestrutura devem estar ativos antes do primeiro deploy. Veja o roteiro em `infra/README.md` no repositório de infraestrutura da organização.
 
 ## 📚 Documentação
 

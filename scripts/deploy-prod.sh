@@ -1,55 +1,58 @@
-#!/bin/sh
-set -eu
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+root=${ATELIE_ROOT:-/opt/atelie}
+exec 9>"$root/.deploy.lock"
+flock -w 600 9
+[[ $REVISION == "$(git rev-parse HEAD)" ]] || exit 1
+base="$root/core"
+services=(atelie-core nginx)
+
+mkdir -p "$base/releases"
+release=$(mktemp -d "$base/releases/$REVISION.XXXXXXXX")
+previous=$(readlink -e "$base/current" || true)
+cp prod.compose.yml "$release/"
+printf '%s\n' "${PROD_ENV_FILE:?}" | sed -E '/^(CORE|NGINX)_IMAGE=/d' > "$release/.env"
+[[ $CORE_REF =~ @sha256:[0-9a-f]{64}$ ]] || exit 1
+printf 'CORE_IMAGE=%s\n' "$CORE_REF" >> "$release/.env"
+[[ $NGINX_REF =~ @sha256:[0-9a-f]{64}$ ]] || exit 1
+printf 'NGINX_IMAGE=%s\n' "$NGINX_REF" >> "$release/.env"
+sh scripts/validate-prod-env.sh "$release/.env"
 
 compose() {
   docker compose --env-file .env -f prod.compose.yml "$@"
 }
 
-docker network inspect atelie-shared >/dev/null 2>&1 || docker network create atelie-shared >/dev/null
-docker network inspect atelie-observability-net >/dev/null 2>&1 || docker network create atelie-observability-net >/dev/null
-
-set_env_value() {
-  key=$1 value=$2
-  tmp=$(mktemp .env.XXXXXX)
-  awk -v key="$key" -v value="$value" '
-    BEGIN { found = 0 }
-    index($0, key "=") == 1 { print key "=" value; found = 1; next }
-    { print }
-    END { if (!found) print key "=" value }
-  ' .env > "$tmp"
-  chmod 600 "$tmp"
-  mv "$tmp" .env
-}
-
-previous_core=$(compose ps -q atelie-core | xargs -r docker inspect --format '{{.Config.Image}}' 2>/dev/null || true)
-previous_nginx=$(compose ps -q nginx | xargs -r docker inspect --format '{{.Config.Image}}' 2>/dev/null || true)
-
+cd "$release"
 compose config -q
-compose pull atelie-core nginx
-compose up -d --no-deps atelie-core nginx
+for network in atelie-shared atelie-observability-net; do
+  docker network inspect "$network" >/dev/null 2>&1 || docker network create "$network" >/dev/null
+done
+compose pull "${services[@]}"
 
-healthy() {
-  for service in atelie-core nginx; do
-    id=$(compose ps -q "$service")
-    [ -n "$id" ] || return 1
-    status=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$id")
-    [ "$status" = healthy ] || return 1
-  done
+start() {
+  compose up -d --pull never --wait --wait-timeout 300 "${services[@]}"
 }
 
-attempt=0
-until healthy; do
-  attempt=$((attempt + 1))
-  if [ "$attempt" -ge 36 ]; then
-    echo 'Healthcheck failed; attempting image rollback.' >&2
-    if [ -n "$previous_core" ] && [ -n "$previous_nginx" ]; then
-      set_env_value CORE_IMAGE "$previous_core"
-      set_env_value NGINX_IMAGE "$previous_nginx"
-      compose up -d --no-deps --pull never atelie-core nginx || true
-    fi
-    exit 1
-  fi
-  sleep 5
-done
+link_release() {
+  ln -sfn "$1" "$base/.$2.new"
+  mv -Tf "$base/.$2.new" "$base/$2"
+}
 
-compose ps atelie-core nginx
+if start; then
+  if [[ -f $previous/prod.compose.yml ]]; then
+    link_release "$previous" previous
+  fi
+  link_release "$release" current
+  echo "Deployed $REVISION"
+else
+  compose ps --all "${services[@]}" || true
+  if [[ -f $previous/prod.compose.yml ]]; then
+    echo 'Restoring previous configuration and images.' >&2
+    cd "$previous"
+    start || echo 'Rollback failed. Manual recovery required.' >&2
+  else
+    echo 'No previous release. Inspect the first deployment.' >&2
+  fi
+  exit 1
+fi
