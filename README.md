@@ -93,21 +93,26 @@ Algumas decisões importantes de arquitetura estão registradas em [`docs/adrs`]
 
    O `.env` não é versionado. Ajuste os valores se precisar. 
 
-2. Suba a infraestrutura (PostgreSQL, Redis, RabbitMQ, Keycloak, Mailpit, MinIO e Nginx):
+2. Suba primeiro a infraestrutura compartilhada, a partir do repositório `infra`:
 
    ```bash
-   docker compose up -d
+   cd ../infra
+   cp .env.example .env   # somente na primeira configuração
+   docker compose --env-file .env -f compose.yml up -d postgres redis rabbitmq keycloak-db keycloak mailpit minio minio-init rabbitmq-auth-init
    ```
 
-   O Keycloak importa o realm `atelie` de `infra/keycloack/realm-atelie-dev.json` e usa o tema próprio do Ateliê.
+   Configure também `audit/.env` e `observability/.env` conforme os exemplos se for iniciar esses serviços. O Keycloak importa o realm de desenvolvimento e usa o tema próprio do Ateliê.
 
-3. Inicie a aplicação:
+3. Volte ao repositório Core e inicie a aplicação e o Nginx:
 
    ```bash
+   cd ../Atelie-Digital
    ./mvnw spring-boot:run        # Windows: mvnw.cmd spring-boot:run
    ```
 
-   Ao rodar fora do Docker, a aplicação lê o `.env` automaticamente. Ela sobe em `http://localhost:8080`, e as migrações Flyway rodam na inicialização.
+   Para executar Core e Nginx em containers, use `docker compose --env-file .env -f compose.yml up -d --build`. Ao rodar fora do Docker, a aplicação lê o `.env` automaticamente e sobe em `http://localhost:8080`; as migrações Flyway rodam na inicialização. As redes Docker externas precisam existir, então a infraestrutura deve ser iniciada antes.
+
+   Se os logs do Core mostrarem `password authentication failed for user "atelie"` com um volume PostgreSQL existente, aplique a sincronização segura descrita em [`../infra/README.md`](../infra/README.md). Não apague o volume para corrigir credenciais.
 
 ### 🔌 Serviços locais
 
@@ -215,15 +220,7 @@ Os detalhes estão em [`docs/observability-integration.md`](docs/observability-i
 
 ## 📦 Deploy
 
-A produção usa `compose.prod.yaml`, com o Keycloak em modo `start`, o realm de produção (`realm-atelie-prod.json`, SMTP real) e um PostgreSQL dedicado para o Keycloak. As variáveis obrigatórias fazem o compose abortar se estiverem vazias.
-
-```bash
-docker compose -f compose.prod.yaml --env-file .env up -d
-# com observabilidade:
-docker compose -f compose.prod.yaml -f compose.prod.observability.yaml --env-file .env up -d
-```
-
-O Nginx (`infra/nginx`) faz o proxy da API, do Keycloak e do front-end.
+O job `build` do CI publica Core e Nginx no GHCR em pushes na main. O workflow `Deploy Atelie Digital` usa os digests registrados pelo CI do mesmo commit. O runner `atelie-production` aplica `prod.compose.yml` na EC2. Configure `CORE_PRODUCTION_ENV` no environment `production`. O Front e a infraestrutura devem estar ativos antes do primeiro deploy. Veja o roteiro em `infra/README.md` no repositório de infraestrutura da organização.
 
 ## 📚 Documentação
 

@@ -51,6 +51,8 @@ spring:
       write-bigdecimal-as-plain: true
   flyway:
     enabled: true
+    connect-retries: 60
+    connect-retries-interval: 5
     schemas: outbox,accounts,product,orders,store,integration,audit
     default-schema: accounts
     create-schemas: true
